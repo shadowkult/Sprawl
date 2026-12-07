@@ -2144,11 +2144,22 @@ class SprawlSlickApp:
         # Council seats
         hit = getattr(self, "radar_hit", {})  # id -> (sx, sy) for click summon
         hit.clear()
+        label_boxes = []  # deterministic collision avoidance: first free slot wins
+
+        def put_label(x, y, text, fill, font):
+            w_px = len(text) * 5.6 + 3
+            for dx, dy in ((0, -13), (0, 13), (14, 0), (-14, 0), (0, -24), (0, 24), (0, -35), (0, 35)):
+                box = (x + dx - w_px / 2, y + dy - 6, x + dx + w_px / 2, y + dy + 6)
+                if all(box[2] < b[0] or box[0] > b[2] or box[3] < b[1] or box[1] > b[3]
+                       for b in label_boxes):
+                    c.create_text(x + dx, y + dy, text=text, fill=fill, font=font)
+                    label_boxes.append(box)
+                    return
+
         core = to_screen((0.0, 0.0)) or (cx, cy)
         c.create_oval(core[0] - 8, core[1] - 8, core[0] + 8, core[1] + 8,
                       fill="#00ff66", outline="#ffffff")
-        c.create_text(core[0], core[1] + 17, text="QWEN :8080",
-                      fill="#00ff66", font=("Consolas", 8, "bold"))
+        put_label(core[0], core[1] + 17, "QWEN :8080", "#00ff66", ("Consolas", 8, "bold"))
         hit["core"] = core
 
         for pid, label, u, col, status in POINCARE_COUNCIL:
@@ -2169,9 +2180,9 @@ class SprawlSlickApp:
             c.create_oval(sx - dot_r, sy - dot_r, sx + dot_r, sy + dot_r,
                           fill=col, outline=ring, width=outline_w)
             sub = f" drift {drift:.0f}%" if alert else ""
-            c.create_text(sx, sy - 12, text=label + sub,
-                          fill="#ffffff" if is_active else ("#f43f5e" if alert else col),
-                          font=("Consolas", 8, "bold" if is_active else "normal"))
+            put_label(sx, sy - 12, label + sub,
+                      "#ffffff" if is_active else ("#f43f5e" if alert else col),
+                      ("Consolas", 8, "bold" if is_active else "normal"))
             hit[pid] = (sx, sy)
 
         # EAST ring: live HR arc on the boundary at the somatics compass point
