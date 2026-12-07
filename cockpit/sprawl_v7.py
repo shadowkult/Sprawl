@@ -17,6 +17,8 @@ Key Architectural Invariants:
 
 import sys
 import os
+
+import math
 from pathlib import Path
 import re
 import json
@@ -1248,6 +1250,102 @@ def persona_drift_report(threshold: float = DRIFT_ALERT_THRESHOLD) -> dict:
             "alert": worst >= threshold, "threshold": threshold}
 
 
+# =============================================================================
+# 3.6 POINCARE HYPERBOLIC DISK ENGINE (port of the Teglon visualizer's SU(1,1))
+# =============================================================================
+# True hyperbolic geometry, not decoration: council seats live at fixed points
+# u in the open unit disk; view changes are SU(1,1) Mobius translations; edges
+# are exact geodesic arcs (orthogonal-circle sampling, two-way inside test).
+# Edge semantics (Wang-tile invariants, not wires):
+#   core->lib     RETRIEVAL SPINE   (S: Memory Anchor)
+#   core->chrome  BYTE-AIRLOCK      (N: Epistemic Invariant)
+#   core->colin   SOMATICS FEED     (E: Somatics)
+#   winter->neuro DRIFT WATCH PAIR  (N: Epistemic Invariant)
+#   antechamber   QUARANTINED — no edges. Isolation made visible.
+
+def _pc_add(u, v): return (u[0] + v[0], u[1] + v[1])
+def _pc_sub(u, v): return (u[0] - v[0], u[1] - v[1])
+def _pc_mul(u, v): return (u[0] * v[0] - u[1] * v[1], u[0] * v[1] + u[1] * v[0])
+def _pc_conj(u): return (u[0], -u[1])
+def _pc_abs2(u): return u[0] * u[0] + u[1] * u[1]
+
+def _pc_div(u, v):
+    d = v[0] * v[0] + v[1] * v[1]
+    if d < 1e-12:
+        return (0.0, 0.0)
+    return ((u[0] * v[0] + u[1] * v[1]) / d, (u[1] * v[0] - u[0] * v[1]) / d)
+
+def _pc_translation(z0):
+    """SU(1,1) mobius translating z0 to the origin: z -> (z - z0)/(1 - conj(z0) z)."""
+    r2 = _pc_abs2(z0)
+    if r2 >= 0.999:
+        s = 0.995 / (r2 ** 0.5)
+        z0 = (z0[0] * s, z0[1] * s)
+        r2 = _pc_abs2(z0)
+    denom = max(1e-6, 1.0 - r2) ** 0.5
+    return ((1.0 / denom, 0.0), (-z0[0] / denom, -z0[1] / denom))
+
+def _pc_apply(m, z):
+    a, b = m
+    num = _pc_add(_pc_mul(a, z), b)
+    den = _pc_add(_pc_mul(_pc_conj(b), z), _pc_conj(a))
+    return _pc_div(num, den)
+
+def _pc_geodesic_polyline(p1, p2, samples=28):
+    """Sampled arc of the circle orthogonal to the unit disk through p1, p2.
+    Picks the inside-disk direction (the actual hyperbolic geodesic)."""
+    det = p1[0] * p2[1] - p1[1] * p2[0]
+    if abs(det) < 1e-6:  # diameter: straight chord
+        return [p1, p2]
+    s1 = (_pc_abs2(p1) + 1.0) * 0.5
+    s2 = (_pc_abs2(p2) + 1.0) * 0.5
+    cx = (s1 * p2[1] - s2 * p1[1]) / det
+    cy = (p1[0] * s2 - p2[0] * s1) / det
+    r2 = cx * cx + cy * cy - 1.0
+    if r2 <= 1e-9:
+        return [p1, p2]
+    r = r2 ** 0.5
+    a1 = math.atan2(p1[1] - cy, p1[0] - cx)
+    a2 = math.atan2(p2[1] - cy, p2[0] - cx)
+    best = None
+    for delta in (((a2 - a1 + math.pi) % (2 * math.pi)) - math.pi,
+                  (((a1 - a2 + math.pi) % (2 * math.pi)) - math.pi)):
+        pts, inside = [], 0
+        for i in range(samples + 1):
+            ang = a1 + delta * i / samples
+            px, py = cx + r * math.cos(ang), cy + r * math.sin(ang)
+            pts.append((px, py))
+            if px * px + py * py <= 1.0:
+                inside += 1
+        if best is None or inside > best[0]:
+            best = (inside, pts)
+    return best[1]
+
+# Council topology: (persona_key, label, u, color, status). Coordinates from
+# the Teglon visualizer — meaningful placement, not ornament: Librarian close
+# to the core (main seat), specialists farther out, Conclave at the rim,
+# quarantined.
+POINCARE_COUNCIL = [
+    ("lib",         "LIB",      (0.28, 0.20),  "#8b5cf6", "CANONICAL-MAIN"),
+    ("winter",      "WINTER",   (-0.22, 0.24), "#06b6d4", "CANONICAL"),
+    ("jack",        "JACK",     (-0.42, -0.26), "#f59e0b", "CANONICAL"),
+    ("chrome",      "CHROME",   (0.44, -0.30), "#38bdf8", "CANONICAL"),
+    ("watson",      "WATSON",   (0.14, -0.56), "#eab308", "CANONICAL"),
+    ("colin",       "COLIN",    (-0.64, 0.16), "#33ff66", "HARDWARE ARMED"),
+    ("neuro",       "NEURO",    (-0.54, 0.56), "#3b82f6", "CANONICAL"),
+    ("dixie",       "DIXIE",    (0.68, 0.42),  "#10b981", "CANONICAL"),
+    ("gentry",      "GENTRY",   (0.18, 0.84),  "#a855f7", "CANONICAL"),
+    ("antechamber", "CONCLAVE", (-0.24, -0.85), "#ec4899", "QUARANTINED"),
+]
+
+POINCARE_EDGES = [
+    ("core", "lib"),      # RETRIEVAL SPINE
+    ("core", "chrome"),   # BYTE-AIRLOCK
+    ("core", "colin"),    # SOMATICS FEED
+    ("winter", "neuro"),  # DRIFT WATCH PAIR
+]
+
+
 class PersonaDriftWatch(threading.Thread):
     """Wintermute's slow watch. Re-measures every 5 minutes; speaks only when
     the alert STATE changes — steady state is silence."""
@@ -1792,6 +1890,9 @@ class SprawlSlickApp:
 
         # Canvas for CH 01: Poincaré Hyperbolic Radar
         self.radar_canvas = tk.Canvas(self.sidecar_viewport, bg="#020508", highlightthickness=0)
+        self.radar_view = ((1.0, 0.0), (0.0, 0.0))  # SU(1,1) view anchor
+        self.radar_hit = {}                          # id -> screen pos for click-to-summon
+        self.radar_canvas.bind("<Button-1>", self._on_radar_click)
         
         # ScrolledText for CH 02, 03, 04 text outputs
         self.sidecar_text = scrolledtext.ScrolledText(
@@ -1996,45 +2097,156 @@ class SprawlSlickApp:
         cx, cy = w / 2, h / 2
         r = min(cx, cy) - 24
 
-        # Boundary circle
+        # Boundary (the circle at infinity)
         c.create_oval(cx - r, cy - r, cx + r, cy + r, outline="#00ff66", width=2)
-        # Concentric geodesic rings
-        for factor in [0.33, 0.66]:
-            c.create_oval(cx - r*factor, cy - r*factor, cx + r*factor, cy + r*factor, outline="#0d3a1d", dash=(3, 3))
-        # Crosshairs
-        c.create_line(cx - r, cy, cx + r, cy, fill="#0d3a1d", dash=(2, 4))
-        c.create_line(cx, cy - r, cx, cy + r, fill="#0d3a1d", dash=(2, 4))
 
-        # Central Nucleus
-        c.create_oval(cx - 7, cy - 7, cx + 7, cy + 7, fill="#00ff66", outline="#ffffff")
-        c.create_text(cx, cy + 15, text="QWEN :8080", fill="#00ff66", font=("Consolas", 8, "bold"))
+        view = getattr(self, "radar_view", None) or ((1.0, 0.0), (0.0, 0.0))
 
-        # Orbital Council Nodes
-        nodes = [
-            ("JACK", 0.0, "#f59e0b"),
-            ("DIXIE", 0.63, "#10b981"),
-            ("WINTER", 1.26, "#06b6d4"),
-            ("LIB", 1.88, "#8b5cf6"),
-            ("NEURO", 2.51, "#3b82f6"),
-            ("CHROME", 3.14, "#38bdf8"),
-            ("GENTRY", 3.77, "#a855f7"),
-            ("WATSON", 4.40, "#eab308"),
-            ("COLIN", 5.03, "#33ff66"),
-            ("CONCLAVE", 5.65, "#ec4899"),
+        def to_screen(u):
+            z = _pc_apply(view, u)
+            if _pc_abs2(z) > 0.995:
+                return None
+            return (cx + z[0] * r, cy + z[1] * r)
+
+        # Geodesic edges — exact orthogonal-circle arcs. Edges that mean
+        # something: spine, airlock, somatics feed, drift-watch pair.
+        pt_of = {pid: u for pid, _, u, _, _ in POINCARE_COUNCIL}
+        edges = [e for e in POINCARE_EDGES]
+        active_pid = self.current_persona
+        if active_pid in pt_of and active_pid != "antechamber":
+            edges.append(("core", active_pid))
+        for a_id, b_id in edges:
+            pa = (0.0, 0.0) if a_id == "core" else pt_of[a_id]
+            pb = (0.0, 0.0) if b_id == "core" else pt_of[b_id]
+            poly = _pc_geodesic_polyline(pa, pb)
+            pts = []
+            for u in poly:
+                s = to_screen(u)
+                if s is None:
+                    pts = None
+                    break
+                pts.extend(s)
+            if not pts:
+                continue
+            highlight = active_pid in (a_id, b_id)
+            c.create_line(*pts, fill="#34d399" if highlight else "#155e46",
+                          width=2 if highlight else 1, smooth=True)
+
+        # Drift per seat (zero-LLM measurement)
+        drift_of = {}
+        try:
+            rep = persona_drift_report()
+            drift_of = rep.get("seats", {})
+            drift_threshold = rep.get("threshold", 10.0)
+        except Exception:
+            drift_threshold = 10.0
+
+        # Council seats
+        hit = getattr(self, "radar_hit", {})  # id -> (sx, sy) for click summon
+        hit.clear()
+        core = to_screen((0.0, 0.0)) or (cx, cy)
+        c.create_oval(core[0] - 8, core[1] - 8, core[0] + 8, core[1] + 8,
+                      fill="#00ff66", outline="#ffffff")
+        c.create_text(core[0], core[1] + 17, text="QWEN :8080",
+                      fill="#00ff66", font=("Consolas", 8, "bold"))
+        hit["core"] = core
+
+        for pid, label, u, col, status in POINCARE_COUNCIL:
+            s = to_screen(u)
+            if s is None:
+                continue  # pushed outside the visible disk by the view
+            sx, sy = s
+            is_active = (pid == active_pid)
+            quarantined = (status == "QUARANTINED")
+            drift = drift_of.get(pid, {}).get("drift", 0.0)
+            alert = drift >= drift_threshold
+            dot_r = 8 if is_active else 5
+            ring = "#ffffff" if is_active else ("#f43f5e" if alert else col)
+            outline_w = 3 if is_active else (2 if alert else 1)
+            if quarantined and not is_active:
+                c.create_oval(sx - dot_r - 3, sy - dot_r - 3, sx + dot_r + 3, sy + dot_r + 3,
+                              outline="#7f1d3a", dash=(2, 2))
+            c.create_oval(sx - dot_r, sy - dot_r, sx + dot_r, sy + dot_r,
+                          fill=col, outline=ring, width=outline_w)
+            sub = f" drift {drift:.0f}%" if alert else ""
+            c.create_text(sx, sy - 12, text=label + sub,
+                          fill="#ffffff" if is_active else ("#f43f5e" if alert else col),
+                          font=("Consolas", 8, "bold" if is_active else "normal"))
+            hit[pid] = (sx, sy)
+
+        # EAST ring: live HR arc on the boundary at the somatics compass point
+        hr, age_s = self._latest_hr()
+        if hr is not None and age_s is not None and age_s < 600:
+            col_hr = "#10b981" if hr < 80 else ("#f59e0b" if hr < 95 else "#f43f5e")
+            hr_tag = f"HR {hr:.0f}"
+        else:
+            col_hr, hr_tag = "#334155", "HR --"
+        c.create_arc(cx - r, cy - r, cx + r, cy + r, start=-32, extent=64,
+                     style=tk.ARC, outline=col_hr, width=5)
+        c.create_text(cx + r - 8, cy + 22, text=hr_tag, fill=col_hr,
+                      font=("Consolas", 8, "bold"), anchor="e")
+
+        c.create_text(w / 2, h - 22,
+                      text="Poincare disk · SU(1,1) · click a seat to summon",
+                      fill="#5c6975", font=("Consolas", 7))
+        c.create_text(w / 2, h - 10,
+                      text="— geodesics: spine · airlock · somatics · drift-watch —",
+                      fill="#2b4a3a", font=("Consolas", 7))
+
+    def _on_radar_click(self, event):
+        """Click-to-summon: nearest seat within reach takes the active chair
+        and the view re-anchors so it stands at the origin."""
+        hit = getattr(self, "radar_hit", {})
+        best, best_d = None, 22 * 22
+        for pid, (sx, sy) in hit.items():
+            d = (event.x - sx) ** 2 + (event.y - sy) ** 2
+            if d <= best_d:
+                best, best_d = pid, d
+        if best is None:
+            return
+        if best == "core":
+            self.radar_view = ((1.0, 0.0), (0.0, 0.0))  # re-center the whole disk
+        else:
+            u = next((u for p, _, u, _, _ in POINCARE_COUNCIL if p == best), None)
+            if u is not None:
+                self.radar_view = _pc_translation(u)
+                self.switch_persona(best)
+                return
+        self._draw_poincare_radar()
+
+    def _latest_hr(self):
+        """Live HR from the wrist ledger — same source colin_somatic reads.
+        Returns (hr_bpm, age_seconds) or (None, None). No invented numbers."""
+        candidates = [
+            os.path.expanduser("~/sovereign_rig/wrist_link_ledger.jsonl"),
+            os.path.expanduser("~/wrist_link_ledger.jsonl"),
+            os.path.expanduser("~/sovereign_rig/bin/wrist_link_ledger.jsonl"),
         ]
-
-        import math
-        orbit_r = r * 0.78
-        for name, angle, col in nodes:
-            nx = cx + orbit_r * math.cos(angle)
-            ny = cy + orbit_r * math.sin(angle)
-            is_active = (self.current_persona.upper() in name)
-            dot_r = 7 if is_active else 4
-            outline_col = "#ffffff" if is_active else col
-            c.create_oval(nx - dot_r, ny - dot_r, nx + dot_r, ny + dot_r, fill=col, outline=outline_col, width=2 if is_active else 1)
-            c.create_text(nx, ny - 10, text=name, fill="#ffffff" if is_active else col, font=("Consolas", 7, "bold" if is_active else "normal"))
-
-        c.create_text(w/2, h - 14, text="Poincaré Hyperbolic Manifold (k = -0.658)", fill="#5c6975", font=("Consolas", 7))
+        for path in candidates:
+            if not os.path.exists(path):
+                continue
+            hr = ts = None
+            try:
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    for line in f:
+                        if "BIOMETRIC_TELEMETRY" not in line:
+                            continue
+                        try:
+                            rec = json.loads(line)
+                            det = rec.get("details", {})
+                            if det.get("hr") is not None:
+                                hr, ts = det.get("hr"), rec.get("timestamp")
+                        except Exception:
+                            continue
+            except Exception:
+                continue
+            if hr is not None:
+                try:
+                    age = time.time() - float(ts) if ts is not None else None
+                except Exception:
+                    age = None
+                return float(hr), age
+        return None, None
 
     def _get_lattice_content(self) -> str:
         lt = load_lattice_truth()
