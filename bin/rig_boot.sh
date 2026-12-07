@@ -49,3 +49,21 @@ pgrep -f sprawl_sentinel.py > /dev/null && ok "Sentinel" || cold "Sentinel"
 
 echo "=== ROSTER ==="
 pgrep -af "llama-server|wrist_link|colin_somatic|sprawl_v7|sprawl_sentinel" | grep -v grep | grep -v rig_boot || echo "(empty)"
+
+# portproxy drift check (added by inbox cycle): after a rig reboot the WSL
+# eth0 IP can change, silently severing the watch -> bridge route.
+python3 - "$HOME" <<'PYEOF'
+import subprocess, glob, re
+target = "192.168.1.71"  # Windows LAN IP the watch dials
+wsl_ip = None
+out = subprocess.run(["ip", "-4", "addr", "show", "eth0"], capture_output=True, text=True).stdout
+mtch = re.search(r"inet (\d+(\.\d+){3})", out)
+if mtch:
+    wsl_ip = mtch.group(1)
+if wsl_ip and wsl_ip != "192.168.250.139":
+    print(f"[!] WSL IP MOVED: {wsl_ip} (was 192.168.250.139)")
+    print("[!] The Windows portproxy points at the OLD IP — watch -> bridge route is SEVERED.")
+    print("[!] Fix on Windows: powershell -File C:\\sprawlstaging\\update_portproxy.ps1")
+else:
+    print("[ok] portproxy target still valid" if wsl_ip else "[?] could not read WSL IP")
+PYEOF

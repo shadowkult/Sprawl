@@ -1291,6 +1291,28 @@ def _pc_apply(m, z):
     den = _pc_add(_pc_mul(_pc_conj(b), z), _pc_conj(a))
     return _pc_div(num, den)
 
+def _pc_normalize(m):
+    """Rescale to SU(1,1): det = |a|^2 - |b|^2 must be 1."""
+    a, b = m
+    det = _pc_abs2(a) - _pc_abs2(b)
+    if det <= 1e-9:
+        return ((1.0, 0.0), (0.0, 0.0))
+    s = 1.0 / (det ** 0.5)
+    return ((a[0] * s, a[1] * s), (b[0] * s, b[1] * s))
+
+def _pc_compose(m1, m2):
+    """Mobius m1(m2(z)) in SU(1,1) representation [a b; conj(b) conj(a)]."""
+    a1, b1 = m1
+    a2, b2 = m2
+    a = _pc_add(_pc_mul(a1, a2), _pc_mul(b1, _pc_conj(b2)))
+    b = _pc_add(_pc_mul(a1, b2), _pc_mul(b1, _pc_conj(a2)))
+    return _pc_normalize((a, b))
+
+def _pc_inverse(m):
+    """Inverse of [a b; conj(b) conj(a)] is [conj(a) -b; ...]."""
+    a, b = m
+    return (_pc_conj(a), (-b[0], -b[1]))
+
 def _pc_geodesic_polyline(p1, p2, samples=28):
     """Sampled arc of the circle orthogonal to the unit disk through p1, p2.
     Picks the inside-disk direction (the actual hyperbolic geodesic)."""
@@ -1965,7 +1987,12 @@ class SprawlSlickApp:
         self.radar_canvas = tk.Canvas(self.sidecar_viewport, bg="#020508", highlightthickness=0)
         self.radar_view = ((1.0, 0.0), (0.0, 0.0))  # SU(1,1) view anchor
         self.radar_hit = {}                          # id -> screen pos for click-to-summon
-        self.radar_canvas.bind("<Button-1>", self._on_radar_click)
+        self.radar_canvas.bind("<ButtonPress-1>", self._on_radar_press)
+        self.radar_canvas.bind("<B1-Motion>", self._on_radar_motion)
+        self.radar_canvas.bind("<ButtonRelease-1>", self._on_radar_release)
+        self._drag_grab = None
+        self._drag_moved = False
+        self._drag_start_screen = (0, 0)
         
         # ScrolledText for CH 02, 03, 04 text outputs
         self.sidecar_text = scrolledtext.ScrolledText(
@@ -2277,6 +2304,53 @@ class SprawlSlickApp:
                       text="— geodesics: spine · airlock · somatics · drift-watch —",
                       fill="#2b4a3a", font=("Consolas", 7))
 
+    def _on_radar_press(self, event):
+        """Grab the manifold point under the cursor (inverse-viewed)."""
+        self._drag_start_screen = (event.x, event.y)
+        self._drag_moved = False
+        self._drag_grab = None
+        c = self.radar_canvas
+        w = c.winfo_width() or 390
+        h = c.winfo_height() or 460
+        cx, cy = w / 2, h / 2
+        r = min(cx, cy) - 24
+        if r <= 0:
+            return
+        z = ((event.x - cx) / r, (event.y - cy) / r)
+        if _pc_abs2(z) >= 0.999:
+            return  # nothing to grab at infinity
+        view = self.radar_view or ((1.0, 0.0), (0.0, 0.0))
+        self._drag_grab = _pc_apply(_pc_inverse(view), z)
+
+    def _on_radar_motion(self, event):
+        """Slide the view: the grabbed point follows the cursor, exactly,
+        via SU(1,1) composition — no drift accumulation across events."""
+        grab = getattr(self, "_drag_grab", None)
+        if grab is None:
+            return
+        sx, sy = self._drag_start_screen
+        if not self._drag_moved and (event.x - sx) ** 2 + (event.y - sy) ** 2 < 25:
+            return  # within click tolerance: still a summon candidate
+        c = self.radar_canvas
+        w = c.winfo_width() or 390
+        h = c.winfo_height() or 460
+        cx, cy = w / 2, h / 2
+        r = min(cx, cy) - 24
+        z = ((event.x - cx) / r, (event.y - cy) / r)
+        if _pc_abs2(z) >= 0.999:
+            return  # do not drag points into infinity
+        self._drag_moved = True
+        # view' = T(-target) o T(grab): maps grab -> target exactly
+        self.radar_view = _pc_compose(
+            _pc_translation((-z[0], -z[1])), _pc_translation(grab))
+        self._draw_poincare_radar()
+
+    def _on_radar_release(self, event):
+        grab = getattr(self, "_drag_grab", None)
+        self._drag_grab = None
+        if grab is not None and not self._drag_moved:
+            self._on_radar_click(event)  # a press without motion is a summon
+
     def _on_radar_click(self, event):
         """Click-to-summon: nearest seat within reach takes the active chair
         and the view re-anchors so it stands at the origin."""
@@ -2537,7 +2611,28 @@ class SprawlSlickApp:
         threading.Thread(target=_run_spit, daemon=True).start()
         self._select_channel("patch")
 
+    def _accent_gates_armed(self) -> bool:
+        """Gates arm ONLY at accent enrollment (sculptor_accent.py writes the
+        flag). Before that moment this returns False and every door opens —
+        the rig can never lock its Sculptor out of an unconfigured cockpit."""
+        return os.path.exists(os.path.expanduser("~/.sprawl/accent_gates.armed"))
+
+    def _gate_blocks(self, door_name: str) -> bool:
+        """True = the door stayed shut; banner already on the glass.
+        Uses the current input buffer as the accent-carrying message, or an
+        open TTL window from a recent accent-verified transmission."""
+        if not self._accent_gates_armed():
+            return False
+        allowed, banner, status = accent_gate(self._get_input_text())
+        if allowed:
+            return False
+        self._append_message("watson", banner +
+                             f"\n• Door '{door_name}' stayed shut. Type your accent in the buffer, or transmit it to open the TTL window.")
+        return True
+
     def _trigger_push(self):
+        if self._gate_blocks("PUSH MAIN"):
+            return
         self._append_message("user", "/push")
         self._append_message("watson", "Initiating autonomous git push in background...")
         def _run():
@@ -2720,6 +2815,8 @@ class SprawlSlickApp:
 
 
     def _trigger_retire_obsolete(self):
+        if self._gate_blocks("RETIRE OBSOLETE"):
+            return
         def bg_sweep():
             # Rung 1.5: this runs on a worker thread. Tkinter is not
             # thread-safe, so all UI writes are marshalled onto the main
@@ -2903,6 +3000,12 @@ class SprawlSlickApp:
             self._append_message("user", raw_text)
             self._toggle_autolink()
             return
+        # v7.1: typed /push routes through the same harm-door gate as the
+        # PUSH MAIN button — one door, one lock, no side entrances.
+        if raw_text.strip().lower().startswith("/push"):
+            if self._gate_blocks("PUSH MAIN"):
+                self._append_message("user", raw_text)
+                return
         # Rung 3.7: Two-Key Shell Door (/sh arm, /sh! fire, /sh- disarm)
         if raw_text.strip().lower().startswith("/sh"):
             # v7: ACCENT LOCK — the shell door is harm-capable. It opens only
