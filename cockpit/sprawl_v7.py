@@ -1377,6 +1377,71 @@ class PersonaDriftWatch(threading.Thread):
 # 3.6 COLIN AUTO-LINK (SOMATIC LINK REACQUISITION DAEMON)
 # =============================================================================
 
+class WristInboxWatch(threading.Thread):
+    """Tails the wrist ledger for WRIST_MSG — the Sculptor's voice arriving
+    from the glass (COLIN_VOICE = dictated, COLIN_WRIST = kiosk auto-ack) —
+    and lifts it onto the chat. Poll 2s, offset-tracked: only NEW lines are
+    spoken, history is never replayed. On ledger rotation it re-seeks to end.
+    Steady state is silence; a message means a message."""
+    POLL_S = 2.0
+
+    def __init__(self, app):
+        super().__init__(daemon=True, name="WristInboxWatch")
+        self.app = app
+        self._stop = threading.Event()
+        self._state = None  # (path, inode, offset)
+
+    LEDGERS = [
+        os.path.expanduser("~/sovereign_rig/wrist_link_ledger.jsonl"),
+        os.path.expanduser("~/wrist_link_ledger.jsonl"),
+        os.path.expanduser("~/sovereign_rig/bin/wrist_link_ledger.jsonl"),
+    ]
+
+    def _ledger_path(self):
+        for p in self.LEDGERS:
+            if os.path.exists(p):
+                return p
+        return None
+
+    def run(self):
+        while not self._stop.wait(self.POLL_S):
+            try:
+                path = self._ledger_path()
+                if not path:
+                    continue
+                try:
+                    st = os.stat(path)
+                except OSError:
+                    self._state = None
+                    continue
+                cur = (path, st.st_ino, st.st_size)
+                if self._state is None or cur[0] != self._state[0] or cur[1] != self._state[1]:
+                    # first attach or rotation: start from END, no history replay
+                    self._state = (path, st.st_ino, st.st_size)
+                    continue
+                if st.st_size <= self._state[2]:
+                    self._state = (path, st.st_ino, st.st_size)
+                    continue
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    f.seek(self._state[2])
+                    new_text = f.read()
+                self._state = (path, st.st_ino, os.path.getsize(path))
+                for line in new_text.splitlines():
+                    if "WRIST_MSG" not in line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                        det = rec.get("details", {})
+                        sender = det.get("sender", "COLIN")
+                        text = det.get("text", "")
+                        if text:
+                            self.app.root.after(0, self.app._on_wrist_message, sender, text)
+                    except Exception:
+                        continue
+            except Exception:
+                continue
+
+
 class ColinAutoLink(threading.Thread):
     """Keeps the somatic link alive so the Sculptor never types adb connect.
     Watches `adb devices`; on loss re-issues connect against the pinned
@@ -1559,6 +1624,14 @@ class SprawlSlickApp:
         self.autolink.start()
         self.drift_watch = PersonaDriftWatch(self)
         self.drift_watch.start()
+        self.wrist_inbox = WristInboxWatch(self)
+        self.wrist_inbox.start()
+
+    def _on_wrist_message(self, sender: str, text: str):
+        """A WRIST_MSG landed in the ledger — speak it on the chat, honestly
+        attributed to its channel (COLIN_VOICE vs COLIN_WRIST auto-ack)."""
+        tag = "VOICE" if "VOICE" in sender.upper() else "WRIST"
+        self._append_message("colin", f"**[COLIN {tag} // FROM THE GLASS]**\n{text}")
 
     def _restore_session_checkpoint(self):
         """Rung 4: reload the last session after an abnormal death (OOM kill,
