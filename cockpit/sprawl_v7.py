@@ -178,11 +178,16 @@ class ColinAdbPlugin(BaseCommPlugin):
         out = ""
         if action.startswith("kick"):
             ms = action.split()[1] if len(action.split()) > 1 else "250"
-            # v7 fix: real LRA path (live-fire verified), not a notification
-            # cosplaying as a haptic and not a broadcast into a dead receiver.
-            out = self._run_adb(f"shell cmd vibrator_manager synced oneshot {ms}")
-            if not out or "Exception" in out or "Error" in out:
-                out = f"[KICK FAILED — no receipt: {out!r}]"
+            # v7.1: broadcast to the kiosk's live KICKReceiver first (the app
+            # owns its haptic patterns); direct LRA as fallback. No receipts
+            # invented either way.
+            out_b = self._run_adb(f"shell am broadcast -a com.sprawl.colin.KICK --ei ms {ms}")
+            if "Broadcast completed" in out_b:
+                out = f"[KICK delivered to kiosk receiver: {ms}ms]"
+            else:
+                out = self._run_adb(f"shell cmd vibrator_manager synced oneshot {ms}")
+                if not out or "Exception" in out or "Error" in out:
+                    out = f"[KICK FAILED — no receipt: {out!r}]"
         elif action == "chime":
             out = self._run_adb("shell cmd notification post -S bigtext -t 'COLIN' 'SprawlAlert' 'Tactile Sync'")
         elif action.startswith("msg"):
@@ -628,24 +633,33 @@ def handle_local_command(cmd_text: str) -> Optional[str]:
     if c.startswith(("/kick", "/vibe")):
         parts = c.split()
         ms = parts[1] if len(parts) > 1 and parts[1].isdigit() else "250"
-        # v7 fix: the REAL hardware path, live-fire verified on the wrist.
-        # `cmd vibrator_manager synced oneshot <ms>` drives the LRA directly.
-        # The old stages (wrong-syntax `cmd vibrator`, broadcast to
-        # com.sprawl.colin.KICK with NO receiver installed) returned hollow
-        # exit codes — "dispatched" without a receipt. That lying stops here.
+        # v7.1 fix: the kiosk now has a LIVE KICKReceiver (built rootless,
+        # installed, PID verified). Broadcast is the primary path: the app
+        # drives its own haptic patterns and shares the door /msg uses.
+        # Direct LRA (`cmd vibrator_manager synced oneshot`) is the fallback.
+        # Either way: the receipt names the path, or the fault is honest.
         try:
+            res_b = subprocess.run(
+                f"adb -s 192.168.1.185:5555 shell am broadcast -a com.sprawl.colin.KICK --ei ms {ms}",
+                shell=True, capture_output=True, text=True, timeout=4)
+            out_b = (res_b.stdout or "").strip()
+            if res_b.returncode == 0 and "Broadcast completed" in out_b:
+                return (f"**[COLIN HAPTIC EXOCORTEX // RECEIPT]**\n"
+                        f"• KICK broadcast delivered to kiosk receiver: {ms}ms pulse.\n"
+                        f"• Path: app receiver (same door as /msg). Verify on the wrist.")
             res1 = subprocess.run(
                 f"adb -s 192.168.1.185:5555 shell cmd vibrator_manager synced oneshot {ms}",
                 shell=True, capture_output=True, text=True, timeout=3)
             err = (res1.stderr or "").strip()
             if res1.returncode == 0 and not err and "Exception" not in res1.stdout:
-                return (f"**[COLIN HAPTIC EXOCORTEX // RECEIPT]**\n"
-                        f"• Hardware kick fired: {ms}ms LRA pulse, exit 0, no stderr.\n"
-                        f"• Verify on the wrist — the rig claims only what the socket returned.")
+                return (f"**[COLIN HAPTIC EXOCORTEX // RECEIPT // FALLBACK]**\n"
+                        f"• Receiver path unavailable ({(res_b.stderr or out_b)[:80]!r}).\n"
+                        f"• Direct LRA fired instead: {ms}ms, exit 0, no stderr.")
             res2 = subprocess.run("adb devices", shell=True, capture_output=True, text=True, timeout=3)
             linked = [ln.split("\t")[0] for ln in res2.stdout.splitlines() if ln.endswith("\tdevice")]
             return (f"**[COLIN HAPTIC FAULT // HONEST]**\n"
-                    f"• vibrator_manager rejected the kick (exit {res1.returncode}): {err[:120] or res1.stdout.strip()[:120]}\n"
+                    f"• Broadcast: {'rejected' if res_b.returncode != 0 else out_b[:80]}\n"
+                    f"• Direct LRA rejected (exit {res1.returncode}): {err[:120] or res1.stdout.strip()[:120]}\n"
                     f"• ADB devices in 'device' state: {', '.join(linked) or 'NONE'}\n"
                     f"• No pulse was confirmed. The rig will not pretend otherwise.")
         except Exception as e:

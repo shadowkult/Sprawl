@@ -40,7 +40,14 @@ for marker, label in [
 # Functional scrubber test (the gremlin from the field)
 sample = 'cd /mnt/c/sprawlstaging && git init \u201cSOTA\u201d >/dev/null \u2014force\r\necho done\u2026'
 cleaned, changes = m.scrub_gremlins(sample)
-assert "&" not in cleaned and ">" not in cleaned, "ENTITY LEAK"
+# ENTITY LEAK: no HTML-entity residue, no smart punctuation. Legit shell
+# operators (&&, >/dev/null) MUST survive -- that is the OVER-SCRUB check.
+assert "&amp;" not in cleaned and "&#" not in cleaned, "ENTITY LEAK"
+assert "\u201c" not in cleaned and "\u2014" not in cleaned and "\u2026" not in cleaned, "GREMLIN SURVIVOR"
+assert "&&" in cleaned and ">/dev/null" in cleaned and "\r" not in cleaned, "OVER-SCRUB"
+# True positive: entities decode without destroying the shell glue.
+_ent, _ = m.scrub_gremlins("echo a &amp;&amp; echo b")
+assert _ent == "echo a && echo b", f"ENTITY DECODE BROKE SHELL: {_ent!r}"
 assert "&&" in cleaned and "\r" not in cleaned, "OVER-SCRUB"
 print("SCRUBBER FUNCTIONAL: PASS ->", repr(cleaned[:60]) + "...")
 
