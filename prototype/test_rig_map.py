@@ -27,7 +27,12 @@ out = buf.getvalue()
 for marker in ("LIVE ARBORESCENCE", "GROUND", "WRIST", "BRIDGE", "COCKPIT",
                "COUNCIL", "SCULPTOR", "antechamber"):
     assert marker in out, marker
-print("map:       full arborescence renders (ground -> council -> sculptor)")
+# the diagram COMPUTES its bin count — must equal the live census, so the
+# diagram can never go stale by "correcting" it by hand
+n_disk = len(list(rm.BIN_DIR.glob("*.py")))
+assert ("bin_ast_health (%d" % n_disk) in out, "diagram bin count is baked"
+print("map:       full arborescence renders; bin count computes (%d = disk)"
+      % n_disk)
 
 # 2. CENSUS: real bin, wrist_link found running, class structure sane
 rows = rm.census()

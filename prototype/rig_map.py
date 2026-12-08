@@ -314,6 +314,9 @@ def cmd_map():
     def m(up):
         return "●" if up else "○"
 
+    # the diagram computes its counts from disk — never hand-written numbers
+    n_bin = len(list(BIN_DIR.glob("*.py"))) if BIN_DIR.exists() else 0
+
     print("""THE SPRAWL // DREDDVICTUS — LIVE ARBORESCENCE (ground -> you)
 
 GROUND (state at rest)
@@ -333,7 +336,7 @@ BRIDGE %s  wrist_link.py --port %d
 
 COCKPIT %s  sprawl_v9_test.py (merged v9, Tk 1280x820)
   ├─ interceptor: /msg /kick /vault /drift /accent /ast /status /summon /clear
-  ├─ organs: Brunner phage · sycophancy phage (Rung 4) · bin_ast_health (80
+  ├─ organs: Brunner phage · sycophancy phage (Rung 4) · bin_ast_health (%d
   │          scripts) · accent gate (/msg door, arms at enrollment)
   ├─ PersonaDriftWatch (5 min) ──> persona_baseline.json (speaks on state change)
   └─ LlamaCore (SSE) %s──> CORE %s %s
@@ -352,6 +355,7 @@ SCULPTOR ── you
         "LIVE" if wl_live else "not running",
         m(bridge_up), BRIDGE_PORT,
         m(cockpit_live),
+        n_bin,
         m(cockpit_live), m(core_up), CORE_MODEL_TAG,
     ))
 
