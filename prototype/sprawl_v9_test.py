@@ -9,12 +9,15 @@ TEST VERSION. The v8 NC Bridge body with the v7 organs grafted in:
   * /kick [ms]   -> haptic broadcast to the kiosk, LRA fallback
   * WristInboxWatch — Colin's voice off the ledger lands in the transcript
   * HR ring live from ledger (red pulse, purple beat)
-NOT ported (still v7-only): drift radar, accent gates, vault scanning.
+NOT ported (still v7-only): drift radar, vault scanning.
 RETIRED for v9 (not merely unported): the EmbeddedCodeSpitter — its payload
 was a stale v3 watchface b64, its manifest is dead, and autonomous git push
 violates operator-blessing doctrine. Its one live successor is bin_ast_health
 (ported 2026-12-08): parses every .py in ~/sovereign_rig/bin, surfaces via
 /ast and /status, so the rig's own scripts get the AST gate the mirror has.
+Accent lock PORTED 2026-12-08 (port 4): accent_gate + armed-flag doctrine
+from v7, wired to v9's one off-device door (/msg wrist push). Gates arm only
+at enrollment; unconfigured = every door opens.
 SpecialistRouter NOT ported — retired upstream in v7 itself (Teglon
 is the sole router; the class is autopsy-only there).
 Phage PORTED 2026-12-08: scrub_text + format_audit_report + /phage self-test;
@@ -480,6 +483,68 @@ def bin_ast_health(bin_dir=None):
 # survives in v7 and in the archive if update packs ever need extrusion.
 
 
+# --- v9 PORT 4: SCULPTOR ACCENT LOCK (from v7 L1553-1600) -------------------
+# Context-based auth for harm-capable doors. The code is the Sculptor's
+# idiolect, not a token: salted hashes only, enrolled from a console.
+# SCOPE DECISION (logged in RIGSTATE queue 2): v7 gated PUSH MAIN (autonomous
+# git push), the /sh shell door and /spit. v9 has none of those — the spitter
+# is retired and pushes go through the operator. v9's one off-device door is
+# /msg (wrist push): it is gated here. Gates arm ONLY when
+# ~/.sprawl/accent_gates.armed exists (written by sculptor_accent.py at
+# enrollment) — before that moment every door opens: the rig can never lock
+# its Sculptor out of an unconfigured cockpit. After it, fail-safe takes over.
+ACCENT_AVAILABLE = False
+_accent = None
+try:
+    import importlib.util as _ilu4
+    _acc_candidates = [
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "sculptor_accent.py"),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "sculptor_accent.py"),
+        os.path.expanduser("~/sovereign_rig/bin/sculptor_accent.py"),
+    ]
+    _spec_a = None
+    for _cand in _acc_candidates:
+        if os.path.exists(_cand):
+            _spec_a = _ilu4.spec_from_file_location("sculptor_accent", _cand)
+            break
+    if _spec_a is not None:
+        _accent = _ilu4.module_from_spec(_spec_a)
+        _spec_a.loader.exec_module(_accent)
+        ACCENT_AVAILABLE = True
+except Exception as _ae:
+    print("[!] accent lock unavailable: %s" % _ae)
+
+
+def accent_gate(text):
+    """Decides whether THIS message may open a harm-capable door.
+    Returns (allowed, banner, status). The accent check runs on every gated
+    message; >=2 distinct enrolled markers unlock the TTL window."""
+    if not ACCENT_AVAILABLE:
+        return False, ("**[ACCENT LOCK // OFFLINE]**\n"
+                       "- sculptor_accent.py not found — harm-capable doors stay LOCKED.\n"
+                       "- The rig fails safe: no lock module means no door, not an open door."), "OFFLINE"
+    # A still-fresh TTL from a prior accent-carrying message opens the door too.
+    if _accent.is_unlocked():
+        mins = max(0.0, (_accent._UNLOCKED_UNTIL - time.time()) / 60.0)
+        return True, ("**[ACCENT LOCK // TTL OPEN]**\n"
+                      "- Doors unlocked by a previous accent-carrying message "
+                      "(%.0f min left)." % mins), "UNLOCKED"
+    r = _accent.verify_text(text)
+    if r["status"] == "UNENROLLED":
+        return False, ("**[ACCENT LOCK // UNENROLLED]**\n"
+                       "- No accent on file: harm-capable doors are hard-locked.\n"
+                       "- Enroll from a console, never on the glass."), "UNENROLLED"
+    if r["status"] == "UNLOCKED":
+        return True, ("**[ACCENT LOCK // VOICE RECOGNIZED]**\n"
+                      "- %s distinct markers matched — the club knows this cadence.\n"
+                      "- Doors open for %.0f min. Rotating keys age out; people don't."
+                      % (r["matched"], _accent.UNLOCK_TTL_S / 60.0)), "UNLOCKED"
+    return False, ("**[ACCENT LOCK // VOICE NOT RECOGNIZED]**\n"
+                   "- %s/%s markers matched. Harm-capable doors stay sealed.\n"
+                   "- The attempt is logged. Strangers don't get the street."
+                   % (r["matched"], r["needed"])), "LOCKED"
+
+
 class LlamaCore:
     def __init__(self):
         self.params = load_llm_params()
@@ -748,6 +813,29 @@ class WristInboxWatch(threading.Thread):
 
 class Bridge(tk.Tk):
     FRAME_MS = 40
+
+    # ---------- accent gates (port 4, from v7 L2614-2632) ----------
+    def _accent_gates_armed(self):
+        """Gates arm ONLY at accent enrollment (sculptor_accent.py writes the
+        flag). Before that moment this returns False and every door opens —
+        the rig can never lock its Sculptor out of an unconfigured cockpit."""
+        return os.path.exists(os.path.expanduser("~/.sprawl/accent_gates.armed"))
+
+    def _gate_blocks(self, door_name, text):
+        """True = the door stayed shut; banner already on the glass.
+        The accent may ride in the gated message itself (>=2 enrolled
+        markers), or a still-fresh TTL window from a recent accent-verified
+        transmission opens it without one."""
+        if not self._accent_gates_armed():
+            return False
+        allowed, banner, status = accent_gate(text)
+        if allowed:
+            return False
+        self.say("WATSON", banner +
+                 "\n- Door '%s' stayed shut. Type your accent in the message, "
+                 "or transmit it alone to open the TTL window." % door_name,
+                 "watson")
+        return True
 
     def __init__(self):
         super().__init__()
@@ -1240,11 +1328,16 @@ class Bridge(tk.Tk):
             self.say("WATSON", "Rituals: plain text = talk to active chair · "
                                "/msg <text> = dispatch to Colin's wrist · "
                                "/kick [ms] = haptic pulse · /status · /summon "
-                               "<seat> · /clear.", "watson")
+                               "<seat> · /accent = lock status · /clear.", "watson")
         elif low.startswith("/msg"):
             self.say("SCULPTOR", raw, "sculptor")
             txt = raw[4:].strip()
             if txt:
+                # Accent gate (port 4): /msg is v9's one off-device door. If
+                # the gates are armed (enrollment), the accent must ride in
+                # this message or a TTL window must be open.
+                if self._gate_blocks("WRIST PUSH", raw):
+                    return
                 # Brunner phage: the watch gets the scrubbed text, the
                 # transcript records exactly what was redacted.
                 clean, det = scrub_text(txt)
@@ -1277,6 +1370,13 @@ class Bridge(tk.Tk):
             else:
                 self.say("WATSON", "PHAGE SELFTEST PASS — %d rule families "
                                    "fired, scrub is armed." % len(det), "watson")
+        elif low == "/accent":
+            self.say("SCULPTOR", raw, "sculptor")
+            if ACCENT_AVAILABLE:
+                self.say("WATSON", _accent.status(), "watson")
+            else:
+                self.say("WATSON", "[!] accent lock module not found — doors "
+                                   "hard-locked (fail-safe)", "watson")
         elif low == "/ast":
             self.say("SCULPTOR", raw, "sculptor")
             ok, bad, tot = bin_ast_health()

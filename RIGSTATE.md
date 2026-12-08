@@ -109,7 +109,7 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 0. ~~HOME doctrine change~~ — done 2026-12-07
 1. Accent enrollment (user runs): `python3 ~/sovereign_rig/bin/sculptor_accent.py enroll`
-2. **v9 merge + sanitize** (IN PROGRESS — ports 1-3 done):
+2. **v9 merge + sanitize** (IN PROGRESS — ports 1-4 done):
    - DONE port 1 (18:12): streaming LlamaCore (SSE, StreamAborted, empty-stream
      error receipt) + sycophancy phage (live 64-char prefix hold, canonical
      scrub). Verified: ast_check OK; unit 4/4; LIVE stream vs core passed.
@@ -127,15 +127,30 @@ built, merged, and sanitized. The stack stays down on purpose.**
      Verified: ast_check OK (1,328 lines); test_port3.py 4/4 cases (rig bin
      80/80 parse clean, negative/empty/missing all behave); stream + phage
      regressions pass. Deployed, staging==rig (58,233 bytes).
+   - DONE port 4 (18:38): SCULPTOR ACCENT LOCK ported from v7 L1553-1600 —
+     import wiring (script dir, script-dir/bin, ~/sovereign_rig/bin
+     candidates; ACCENT_AVAILABLE fails safe), accent_gate() with all five
+     statuses (OFFLINE/UNENROLLED/LOCKED/UNLOCKED/TTL OPEN), /accent status
+     command. SCOPE DECISION logged in code + this file: v7 gated PUSH MAIN,
+     /sh and /spit; v9 has none of those (spitter retired, pushes go through
+     the operator). v9's ONE off-device door is /msg (wrist push) — it is
+     what the gate guards when armed. Gates arm ONLY when
+     ~/.sprawl/accent_gates.armed exists (written at enrollment); unarmed =
+     every door opens, the rig never locks its Sculptor out of an
+     unconfigured cockpit. Accent enrollment is STILL a user action (queue
+     item 1). Verified: ast_check OK (1,428 lines); test_port4.py (live
+     module load, all five statuses via fake module, armed/unarmed doctrine,
+     denials exist); port3 + stream + phage regressions pass. Deployed,
+     staging==rig (63,585 bytes).
    - CORRECTION: SpecialistRouter is NOT to be ported — v7 retired it at the
      call site itself (Teglon is the sole router; class kept "for autopsy
      only"). Old queue note was written from memory; code disagrees.
-   - REMAINING: accent gates (needs sculptor_accent import wiring, v7
-     L1553-1600), drift radar (baseline + PersonaDriftWatch, v7 L1194-1265
+   - REMAINING: drift radar (baseline + PersonaDriftWatch, v7 L1194-1265
      + L1371-1401), vault scan (scan_vault_notes now, FTS5 upgrade later),
      optional Teglon dispatch decision
    - GATES before first launch: ast_check + test_stream_port.py +
-     test_phage_port.py + test_port3.py + a /status smoke on the live build
+     test_phage_port.py + test_port3.py + test_port4.py + a /status smoke
+     on the live build
 3. Obfuscation-with-teeth topic (deferred twice, user wants it after the merge)
 4. "Teach the Sprawl to think properly" (post-merge): eval battery from
    negative_constraints, SpecialistRouter on real signals, cognitive-consistency
@@ -158,6 +173,15 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 18:38 — v9 merge port 4: SCULPTOR ACCENT LOCK ported from v7
+  (L1553-1600 import wiring + accent_gate; L2614-2632 armed doctrine).
+  Wired: /accent status command; /msg (WRIST PUSH) gated when armed —
+  scope decision: v9's one off-device door, since PUSH MAIN//sh//spit don't
+  exist here. Fail-safe: no module = LOCKED; unarmed rig = doors open.
+  Verified: ast_check OK 1,428 lines; test_port4.py (live module load from
+  rig bin, 5 statuses, armed/unarmed, denial path); port3 + stream + phage
+  regressions pass; deployed staging==rig (63,585 bytes). Accent ENROLLMENT
+  remains a user console action (queue 1).
 - 2026-12-08 18:32 — v9 merge port 3: bin_ast_health ported from v7
   (L1021-1037) with optional dir param for testability; wired as /ast
   command + bin-health segment in /status. SCOPE DECISION (logged in v9

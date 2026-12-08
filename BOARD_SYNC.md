@@ -28,9 +28,14 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   manifest, autonomous push vs operator-blessing doctrine).
   Verified: ast_check OK (1,328 lines), test_port3 4/4 (rig bin 80/80 clean),
   stream + phage regressions pass, staging==rig.
+- [MERGE] v9 port 4 — SCULPTOR ACCENT LOCK (accent_gate, import wiring,
+  /accent command). SCOPE DECISION: /msg (wrist push) is v9's one off-device
+  door and is what the gate guards when armed; gates arm only at enrollment
+  (unarmed = doors open, fail-safe).
+  Verified: ast_check OK (1,428 lines), test_port4 (5 statuses, armed/
+  unarmed doctrine, live module load), all regressions pass, staging==rig.
 
 ### TODO — merge track (order matters)
-- [MERGE] port 4 — accent gates + sculptor_accent import wiring (fail-safe LOCKED)
 - [MERGE] port 5 — drift radar: drift baseline + persona_drift_report + PersonaDriftWatch
 - [MERGE] port 6 — vault scan: scan_vault_notes + get_ground_truth_block (FTS5 upgrade later)
 - [MERGE] decision — Teglon dispatch port (or document as v7-only)
