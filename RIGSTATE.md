@@ -222,6 +222,25 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 19:40 — ROOT CAUSE FOUND (correction to 19:28 entry): the
+  live-fire "fabrications" were CODEX-SCRIPTED, not model hallucinations.
+  config/sprawl_council_personas.md Colin section rule 2 contains the
+  LITERAL example "Your radial artery is drumming at 108 bpm, Sculptor."
+  (the seat quoted its script); rule 3 instructs "Acknowledge execution
+  ... (e.g. 100ms micro-tap ...)" (the seat claimed the scripted action).
+  The codex also self-contradicts: Colin rule 3 vs invariant 9 (NO FALSE
+  ACTION CLAIMS); invariant 6 (sovereign file access) vs invariant 4
+  (Patch-Bay only); invariants 7-8 reference v28-era Web-Deck features
+  (deploy buttons, patch: blocks) that do not exist in v9. CONSEQUENCES:
+  (a) the GIBSONIAN clauses are a third rulebook arguing in the same
+  prompt — the distillate must produce ONE canon; (b) distillate rule:
+  NO literal example utterances with concrete numbers anywhere — templates
+  with placeholders or described behavior only; (c) doors must match the
+  running cockpit. DECISION (Sculptor): accent enrollment ("soul trap")
+  DEFERRED until personas are fixed + eval battery passes — window
+  dressing otherwise. Sequence: distillate → Sculptor bless → eval
+  battery → THEN enroll. Sculptor is retrieving the other agents'
+  ledgers as distillation source material.
 - 2026-12-08 19:28 — LIVE-FIRE FIXES (first v9 session, Sculptor at the
   glass): (1) seat fabricated "108 bpm" — real ledger said 63-67 sampled
   seconds earlier; v9's GROUND TRUTH block carried NO biometrics, so the

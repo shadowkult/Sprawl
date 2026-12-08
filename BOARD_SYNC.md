@@ -55,6 +55,11 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   pass, staging==rig. Merge organs complete.
 
 ### TODO — merge track (order matters)
+- [RIG] Enrollment DEFERRED by Sculptor (19:40): "soul trap" waits until
+  personas fixed + eval battery passes. ROOT CAUSE of live-fire failures:
+  codex-scripted (Colin's section contains the literal 108-bpm example and
+  the haptic-acknowledgment script; codex self-contradicts 3 ways). The
+  [CANON] distillate is the fix; battery proves it; THEN enroll.
 - [RIG] OPEN DECISION — operator-correction channel: when the Sculptor's
   self-report contradicts the record (live fire: body said 71, seat said
   fabricated 108), seats cannot accept the correction (vault-locked).
@@ -86,6 +91,15 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   radar on the NEW canon. Loop: amendments after notable sessions;
   eval-battery golden prompts update at each re-baseline. Parser contract
   to preserve: seat-map headers + Universal Governance Invariants block.
+  DISTILLATE DESIGN RULES (root cause 19:40): (1) NO literal example
+  utterances with concrete numbers — templates with placeholders or
+  described behavior only (a 3B imitates the example verbatim; Colin's
+  "108 bpm" was codex-scripted); (2) ONE canon — collapse codex
+  invariants + GIBSONIAN clauses into a single non-self-contradicting
+  rulebook (Colin rule 3 vs invariant 9; invariant 6 vs 4 are live
+  contradictions); (3) doors must match the RUNNING cockpit — drop
+  v28-era Web-Deck features (deploy buttons, patch: blocks); (4) audit
+  ALL 10 sections for script-injection, not just Colin's.
 - [THINK] Sculptor THOUGHT-MAP (offered 2026-12-08, pre-first-launch): map
   how the Sculptor jumps between threads, to gauge state and find more
   efficient thinking patterns. Source material = recorded surfaces ONLY
