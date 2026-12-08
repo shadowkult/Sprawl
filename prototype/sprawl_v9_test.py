@@ -27,6 +27,11 @@ GIBSONIAN_INVARIANT; wired into _speak_to_active's fortified system prompt
 and surfaced via /vault [query]. FTS5 upgrade later.
 SpecialistRouter NOT ported — retired upstream in v7 itself (Teglon
 is the sole router; the class is autopsy-only there).
+Teglon dispatch DOCUMENTED v7-only 2026-12-08 (merge decision): v9 routes
+by active chair + deterministic interceptor. Rationale: Teglon is a router,
+the class that caused v7's dual-router persona bleed in live fire; the
+think-track eval battery judges whether dispatch earns its way in. Its
+state file (teglon_state.json) and the Poincare disk stay v7 surfaces.
 Phage PORTED 2026-12-08: scrub_text + format_audit_report + /phage self-test;
 outbound scrub active on /msg payloads and LLM context.
 =============================================================================

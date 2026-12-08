@@ -109,7 +109,9 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 0. ~~HOME doctrine change~~ — done 2026-12-07
 1. Accent enrollment (user runs): `python3 ~/sovereign_rig/bin/sculptor_accent.py enroll`
-2. **v9 merge + sanitize** (IN PROGRESS — ports 1-6 done):
+2. **v9 merge + sanitize** (MERGED 2026-12-08 19:15 — organ-complete, all
+   final gates passed. First launch of the merged build = the Sculptor's
+   full rig test; then accent enrollment arms the gates):
    - DONE port 1 (18:12): streaming LlamaCore (SSE, StreamAborted, empty-stream
      error receipt) + sycophancy phage (live 64-char prefix hold, canonical
      scrub). Verified: ast_check OK; unit 4/4; LIVE stream vs core passed.
@@ -176,13 +178,24 @@ built, merged, and sanitized. The stack stays down on purpose.**
      never-payloads, absence reporting, AST-level wiring check of the
      fortified prompt, /vault command); ports 3-5 + stream + phage
      regressions pass. Deployed, staging==rig (77,478 bytes).
+   - DECISION (18:58): Teglon dispatch DOCUMENTED v7-only — v9 routes by
+     active chair + deterministic interceptor. Teglon is a router, the
+     class that caused v7's dual-router persona bleed in live fire; the
+     think-track eval battery judges whether dispatch earns its way into
+     the merged build. Logged in the v9 header docstring.
+   - MERGE STATUS: ORGAN-COMPLETE (ports 1-6 + decisions). Remaining:
+     final gates (run_final_gates.sh) + headless /status smoke, then first
+     launch of the merged build = the Sculptor's full rig test, followed
+     by accent enrollment + gate arming (user actions).
    - CORRECTION: SpecialistRouter is NOT to be ported — v7 retired it at the
      call site itself (Teglon is the sole router; class kept "for autopsy
      only"). Old queue note was written from memory; code disagrees.
-   - REMAINING: optional Teglon dispatch decision
-   - GATES before first launch: ast_check + test_stream_port.py +
-     test_phage_port.py + test_port3.py + test_port4.py + test_port5.py +
-     test_port6.py + a /status smoke on the live build
+   - REMAINING: nothing on the merge track. Think track owns what's next
+     (eval battery, Teglon-like visual, FTS5, cognitive-consistency logging).
+   - GATES: run_final_gates.sh PASSED 2026-12-08 19:15 — ast_check v9
+     (1,721 lines) + rig_map (459), ports 1-6 tests, rig map test, final
+     smoke (/status path headless: bridge/battery/HR/bin calls sane,
+     branch structurally wired, frame_ms_avg empty-buffer guarded).
 3. Obfuscation-with-teeth topic (deferred twice, user wants it after the merge)
 4. "Teach the Sprawl to think properly" (post-merge): eval battery from
    negative_constraints, SpecialistRouter on real signals, cognitive-consistency
@@ -205,6 +218,20 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 19:15 — MERGE CLOSED. Teglon dispatch documented v7-only
+  (router class = v7's dual-router persona bleed history; the think-track
+  eval battery judges whether dispatch earns its way in; logged in the v9
+  header). Final gates battery passed in full: ast_check v9 1,721 lines +
+  rig_map 459, stream, phage, ports 3-6, rig map, final smoke (headless
+  /status path — every named function answers, branch structurally wired,
+  HR via _tick_hr feeder, frame_ms_avg empty-guard verified). Deployed
+  staging==rig (77,841 bytes), rig_map bin==staging. THINK-TRACK NOTE from
+  the Sculptor: a Teglon-like VISUAL is wanted post-v9, mathematically
+  approximate ("close enough is good enough" for this purpose), NOT in
+  v9 — logged in BOARD_SYNC think track. Standing decision satisfied: no
+  old cockpit was relaunched during the merge; the merged build's first
+  launch is the Sculptor's full rig test, then accent enrollment arms
+  the gates.
 - 2026-12-08 19:05 — rig_map.py: the diagram's bin_ast_health script count
   now COMPUTES from disk (was hand-written "80", stale at 81). Test
   asserts the diagram count == live census, so the diagram cannot go

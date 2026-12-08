@@ -18,6 +18,11 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
 ## Items (as of 2026-12-08)
 
 ### DONE
+- [MERGE] FINAL GATES PASSED 19:15 — ast_check v9 (1,721) + rig_map (459),
+  stream, phage, ports 3-6, rig map, final smoke (/status path headless).
+  Deployed staging==rig (77,841 bytes). MERGE CLOSED — first launch of the
+  merged build = the Sculptor's full rig test, then accent enrollment arms
+  the gates.
 - [MERGE] v9 port 1 — streaming LlamaCore + sycophancy phage (Rung 4).
   Verified: ast_check OK, unit 4/4, live SSE stream vs core passed.
 - [MERGE] v9 port 2 — Brunner phage scrub_text + format_audit_report +
@@ -50,16 +55,21 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   pass, staging==rig. Merge organs complete.
 
 ### TODO — merge track (order matters)
-- [MERGE] decision — Teglon dispatch port (or document as v7-only)
+- [MERGE] DECIDED — Teglon dispatch documented v7-only (router class =
+  v7's dual-router bleed history; eval battery judges before it enters
+  the merged build). Logged in v9 header docstring + RIGSTATE queue 2.
 - [RIG] rig_map.py SHIPPED (bin/) — self-census: AST census of bin, live
   arborescence, dual-mode ask (offline facts / online core synthesis),
   vault scan, ledger tail. stdlib-only, works when everything else is dead.
-- [MERGE] final gates + bless + commit/push v9 to Sprawl mirror
-- [MERGE] relaunch stack from merged build only (standing decision: stays down until here)
 
 ### TODO — think track (post-merge)
 - [THINK] eval battery: golden prompts per seat; banned-phrase asserts from
   negative_constraints; latency SLO; this is the judge for all later changes
+- [THINK] Teglon-like VISUAL (Sculptor, 2026-12-08): a working council-map
+  visual that does NOT strictly adhere to the usual mathematical exactitude
+  (SU(1,1)/geodesic rigor) — "close enough is good enough" for this
+  purpose. Post-v9, not in the merged build. Trial-run note: Sculptor is
+  calibrating agent syntax-reading; forks get asked, flow gets kept.
 - [THINK] /ask → FTS5 on wrist bridge (watch query → BM25 → formatted reply)
 - [THINK] cognitive-consistency logging: routing outcomes, drift reports,
   HR-stddev proxy (public Wear API gives HR samples, not IBIs — no real RMSSD)
