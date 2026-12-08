@@ -205,6 +205,18 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 18:55 — RIG MAP shipped: bin/rig_map.py (455 lines, stdlib
+  only — works when everything else is dead). The rig's self-census:
+  AST-classified census of bin/*.py (DAEMON/TOOL/VERIFY/LINEAGE, LIVE =
+  found in /proc), live arborescence ground→daemons→council→Sculptor with
+  honest ●/○ markers, `ask` with dual mode (core down = deterministic facts
+  + vault RAG, declared CORE OFFLINE; core up = same facts phrased by the
+  core, never invented), vault scan, ledger tail, whoami chain. Verified:
+  ast_check OK 455 lines; test_rig_map (map render, census with wrist_link
+  LIVE, ground truth 205 notes, offline path via stubbed probe — core NOT
+  touched, online path vs live core, refusals, bin_ast_health dogfood
+  81/81). Deployed bin==staging. No FTS5 exists — the "database" today is
+  JSONL ledgers + ~/.sprawl state + vault; the map says so.
 - 2026-12-08 18:47 — v9 merge port 6: VAULT SCAN + GROUND TRUTH ported
   (scan_vault_notes, get_ground_truth_block, GIBSONIAN_INVARIANT; call-site
   shape = fortified system prompt in _speak_to_active; /vault [query] on

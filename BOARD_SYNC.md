@@ -51,6 +51,9 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
 
 ### TODO — merge track (order matters)
 - [MERGE] decision — Teglon dispatch port (or document as v7-only)
+- [RIG] rig_map.py SHIPPED (bin/) — self-census: AST census of bin, live
+  arborescence, dual-mode ask (offline facts / online core synthesis),
+  vault scan, ledger tail. stdlib-only, works when everything else is dead.
 - [MERGE] final gates + bless + commit/push v9 to Sprawl mirror
 - [MERGE] relaunch stack from merged build only (standing decision: stays down until here)
 
