@@ -109,7 +109,7 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 0. ~~HOME doctrine change~~ — done 2026-12-07
 1. Accent enrollment (user runs): `python3 ~/sovereign_rig/bin/sculptor_accent.py enroll`
-2. **v9 merge + sanitize** (IN PROGRESS — ports 1-5 done):
+2. **v9 merge + sanitize** (IN PROGRESS — ports 1-6 done):
    - DONE port 1 (18:12): streaming LlamaCore (SSE, StreamAborted, empty-stream
      error receipt) + sycophancy phage (live 64-char prefix hold, canonical
      scrub). Verified: ast_check OK; unit 4/4; LIVE stream vs core passed.
@@ -158,14 +158,31 @@ built, merged, and sanitized. The stack stays down on purpose.**
      re-baseline, watch state-change doctrine with fast interval); port 3+4
      + stream + phage regressions pass. Deployed, staging==rig (71,862
      bytes).
+   - DONE port 6 (18:47): VAULT SCAN + GROUND TRUTH ported from v7
+     L922-1004 — scan_vault_notes (>=2 distinct-word overlap over
+     ~/sovereign_rig/vault/notes/*.md, top 3, headings excluded),
+     get_ground_truth_block (vault_notes_count + lattice node/edge COUNTS,
+     never payloads; unreadable/absent reported, never guessed),
+     GIBSONIAN_INVARIANT (epistemic-sovereignty doctrine). Wired: v7
+     call-site shape — _speak_to_active system prompt = persona prompt +
+     invariant + vault RAG + ground truth; /vault [query] surfaces the scan
+     on the glass (bare /vault = ground truth on the glass; refusal line
+     "No grounded record of that."). v9 adaptation for testability: vault +
+     lattice paths are module constants (patchable). load_lattice_truth NOT
+     ported (only consumer is the v7 Poincaré disk, not in v9). FTS5
+     upgrade deferred (word-overlap is the parity baseline).
+     Verified: ast_check OK (1,716 lines); test_port6.py (live ground truth
+     = 205 notes + lattice, scan math incl. >=2 rule + 3-line cap, counts-
+     never-payloads, absence reporting, AST-level wiring check of the
+     fortified prompt, /vault command); ports 3-5 + stream + phage
+     regressions pass. Deployed, staging==rig (77,478 bytes).
    - CORRECTION: SpecialistRouter is NOT to be ported — v7 retired it at the
      call site itself (Teglon is the sole router; class kept "for autopsy
      only"). Old queue note was written from memory; code disagrees.
-   - REMAINING: vault scan (scan_vault_notes now, FTS5 upgrade later),
-     optional Teglon dispatch decision
+   - REMAINING: optional Teglon dispatch decision
    - GATES before first launch: ast_check + test_stream_port.py +
      test_phage_port.py + test_port3.py + test_port4.py + test_port5.py +
-     a /status smoke on the live build
+     test_port6.py + a /status smoke on the live build
 3. Obfuscation-with-teeth topic (deferred twice, user wants it after the merge)
 4. "Teach the Sprawl to think properly" (post-merge): eval battery from
    negative_constraints, SpecialistRouter on real signals, cognitive-consistency
@@ -188,6 +205,13 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 18:47 — v9 merge port 6: VAULT SCAN + GROUND TRUTH ported
+  (scan_vault_notes, get_ground_truth_block, GIBSONIAN_INVARIANT; call-site
+  shape = fortified system prompt in _speak_to_active; /vault [query] on
+  the glass). Paths module-constant for testability; load_lattice_truth
+  skipped (orphan — Poincaré disk not in v9). Verified: ast_check OK 1,716
+  lines; test_port6.py full; all regressions pass; deployed staging==rig
+  (77,478 bytes). Merge organs complete — remaining merge decision: Teglon.
 - 2026-12-08 18:43 — v9 merge port 5: PERSONA DRIFT RADAR ported from v7
   (baseline + report + PersonaDriftWatch + /drift + /drift accept + boot
   check + WINTERMUTE/NEUROMANCER voices). v9 adaptation: live persona state

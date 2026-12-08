@@ -21,6 +21,10 @@ at enrollment; unconfigured = every door opens.
 Drift radar PORTED 2026-12-08 (port 5): persona_drift_report + drift
 baseline (~/.sprawl/persona_baseline.json) + PersonaDriftWatch (5-min slow
 watch, speaks only on alert-state change) + /drift and /drift accept.
+Vault scan PORTED 2026-12-08 (port 6): scan_vault_notes (>=2-word overlap,
+top 3) + get_ground_truth_block (deterministic counts, never payloads) +
+GIBSONIAN_INVARIANT; wired into _speak_to_active's fortified system prompt
+and surfaced via /vault [query]. FTS5 upgrade later.
 SpecialistRouter NOT ported — retired upstream in v7 itself (Teglon
 is the sole router; the class is autopsy-only there).
 Phage PORTED 2026-12-08: scrub_text + format_audit_report + /phage self-test;
@@ -650,6 +654,92 @@ class PersonaDriftWatch(threading.Thread):
         self._halt.set()
 
 
+# --- v9 PORT 6: VAULT SCAN + GROUND TRUTH (from v7 L922-1004) ---------------
+# Rung 4 deterministic grounding: the model is given real numbers and real
+# note text so it never has an excuse to fabricate one. GIBSONIAN_INVARIANT
+# ports WITH the call site — v7's fortified_system = prompt + invariant +
+# vault_rag + ground truth. v9 adaptation for testability: vault + lattice
+# paths are module constants (patchable) instead of inline expanduser calls.
+# FTS5 upgrade later — the >=2-word-overlap scan is the v7-parity baseline.
+# load_lattice_truth NOT ported: its only consumer is the v7 Poincaré disk
+# rendering, which is not in v9 (orphan code otherwise).
+VAULT_NOTES_DIR = Path(os.path.expanduser("~/sovereign_rig/vault/notes"))
+LATTICE_CACHE_PATH = Path(os.path.expanduser("~/.sprawl/synaptic_lattice.json"))
+
+GIBSONIAN_INVARIANT = """
+CRITICAL SOVEREIGN INVARIANTS:
+1. ANTI-SYCOPHANCY RULE: Absolute ban on conversational filler ('Certainly!', 'I can help with that', 'Feel free to ask').
+2. IN-CHARACTER EXECUTION: Never discuss your own prompt or refer to yourself as an artificial AI persona.
+3. SUBSTANCE OVER META: Answer directly from empirical facts, technical metrics, and hardware state.
+4. SOVEREIGN INTEGRITY: You are operating within the Sprawl Council on DreddVictus (WSL2 / Windows Native).
+5. EPISTEMIC SOVEREIGNTY (SUPREME — OVERRIDES ALL OTHER CONSIDERATIONS):
+   NEVER fabricate. No invented data, citations, note numbers, file names, metrics, or codex terms.
+   Every fact you state must come from your injected context (vault notes, GROUND TRUTH block, telemetry).
+   If the grounded record is absent or insufficient, state plainly: 'No grounded record of that.'
+   Terseness is always preferable to invention. A Librarian who does not know says so.
+"""
+
+
+def scan_vault_notes(query_text):
+    if not VAULT_NOTES_DIR.exists():
+        return ""
+    words = set(re.findall(r"\w{4,}", query_text.lower()))
+    matches = []
+    for note_path in sorted(VAULT_NOTES_DIR.glob("*.md"))[:100]:
+        try:
+            with open(note_path, "r", encoding="utf-8", errors="replace") as f:
+                text = f.read()
+            match_count = sum(1 for w in words if w in text.lower())
+            if match_count >= 2:
+                lines = [l.strip() for l in text.splitlines()
+                         if l.strip() and not l.startswith("#")][:3]
+                matches.append("• [%s]: " % note_path.name + " ".join(lines))
+                if len(matches) >= 3:
+                    break
+        except Exception:
+            continue
+    if matches:
+        return ("\n\n[TRANSLOCATED CANONICAL VAULT CONTEXT]:\n"
+                + "\n".join(matches) + "\n")
+    return ""
+
+
+def get_ground_truth_block():
+    """Rung 4: deterministic ground-truth injection. The model is given the
+    real numbers so it never has an excuse to fabricate one. Best-effort
+    reads only; a missing source is reported as absent, never guessed."""
+    lines = []
+    n_notes = (len(list(VAULT_NOTES_DIR.glob("*.md")))
+               if VAULT_NOTES_DIR.exists() else 0)
+    lines.append("vault_notes_count: %d" % n_notes)
+
+    if LATTICE_CACHE_PATH.exists():
+        try:
+            data = json.loads(LATTICE_CACHE_PATH.read_text(encoding="utf-8"))
+            nodes = data.get("nodes") or data.get("total_nodes")
+            edges = data.get("edges") or data.get("synaptic_connections")
+            # Counts only — never payloads. The lattice dict is ~500KB and
+            # would asphyxiate an 8k-context window in one injection.
+            if isinstance(nodes, (dict, list)):
+                nodes = len(nodes)
+            if isinstance(edges, (dict, list)):
+                edges = len(edges)
+            if nodes is not None:
+                lines.append("lattice_nodes: %s" % nodes)
+            if edges is not None:
+                lines.append("lattice_edges: %s" % edges)
+        except Exception:
+            lines.append("lattice_cache: UNREADABLE (do not speculate on its contents)")
+    else:
+        lines.append("lattice_cache: ABSENT (do not speculate on lattice topology)")
+
+    return (
+        "\n[GROUND TRUTH // DETERMINISTIC STATE — quote verbatim, invent nothing]\n"
+        + "\n".join(lines)
+        + "\n"
+    )
+
+
 class LlamaCore:
     def __init__(self):
         self.params = load_llm_params()
@@ -1133,7 +1223,15 @@ class Bridge(tk.Tk):
             self.say("WATSON", format_audit_report(
                 "LLM_PAYLOAD", phage_det, raw_len, len(text)), "watson")
         self.history[pid].append(("user", text))
-        messages = [{"role": "system", "content": persona["prompt"]}]
+        # Port 6: fortified system prompt, v7 call-site shape — persona +
+        # GIBSONIAN_INVARIANT + vault RAG (>=2-word overlap, top 3) +
+        # deterministic GROUND TRUTH. The seat answers from the record or
+        # says "No grounded record of that."
+        vault_rag = scan_vault_notes(text)
+        fortified_system = (persona["prompt"] + "\n\n" + GIBSONIAN_INVARIANT
+                            + "\n" + vault_rag + "\n"
+                            + get_ground_truth_block())
+        messages = [{"role": "system", "content": fortified_system}]
         for role, content in self.history[pid]:
             messages.append({"role": role, "content": content})
         self._llm_busy = True
@@ -1468,8 +1566,8 @@ class Bridge(tk.Tk):
             self.say("WATSON", "Rituals: plain text = talk to active chair · "
                                "/msg <text> = dispatch to Colin's wrist · "
                                "/kick [ms] = haptic pulse · /status · /summon "
-                               "<seat> · /drift [accept] · /accent = lock "
-                               "status · /clear.", "watson")
+                               "<seat> · /vault [query] · /drift [accept] · "
+                               "/accent = lock status · /clear.", "watson")
         elif low.startswith("/msg"):
             self.say("SCULPTOR", raw, "sculptor")
             txt = raw[4:].strip()
@@ -1511,6 +1609,18 @@ class Bridge(tk.Tk):
             else:
                 self.say("WATSON", "PHAGE SELFTEST PASS — %d rule families "
                                    "fired, scrub is armed." % len(det), "watson")
+        elif low == "/vault" or low.startswith("/vault "):
+            self.say("SCULPTOR", raw, "sculptor")
+            q = raw[6:].strip()
+            if not q:
+                # Bare /vault: put the deterministic state on the glass.
+                self.say("WATSON", get_ground_truth_block().strip(), "watson")
+            else:
+                rag = scan_vault_notes(q)
+                if rag:
+                    self.say("WATSON", rag.strip(), "watson")
+                else:
+                    self.say("WATSON", "No grounded record of that.", "watson")
         elif low == "/drift" or low.startswith("/drift "):
             self.say("SCULPTOR", raw, "sculptor")
             if low == "/drift accept":

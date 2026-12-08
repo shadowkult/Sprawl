@@ -41,9 +41,15 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   gate). Rig baseline captured: 10 seats, 0%.
   Verified: ast_check OK (1,606 lines), test_port5 (full math + watch
   doctrine), all regressions pass, staging==rig.
+- [MERGE] v9 port 6 — VAULT SCAN + GROUND TRUTH (scan_vault_notes +
+  get_ground_truth_block + GIBSONIAN_INVARIANT; fortified system prompt in
+  _speak_to_active; /vault [query] on the glass). load_lattice_truth
+  skipped (orphan — Poincaré disk not in v9). FTS5 later.
+  Verified: ast_check OK (1,716 lines), test_port6 (scan math, counts-
+  never-payloads, absence reporting, AST wiring check), all regressions
+  pass, staging==rig. Merge organs complete.
 
 ### TODO — merge track (order matters)
-- [MERGE] port 6 — vault scan: scan_vault_notes + get_ground_truth_block (FTS5 upgrade later)
 - [MERGE] decision — Teglon dispatch port (or document as v7-only)
 - [MERGE] final gates + bless + commit/push v9 to Sprawl mirror
 - [MERGE] relaunch stack from merged build only (standing decision: stays down until here)
