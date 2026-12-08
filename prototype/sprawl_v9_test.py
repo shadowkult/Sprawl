@@ -9,8 +9,13 @@ TEST VERSION. The v8 NC Bridge body with the v7 organs grafted in:
   * /kick [ms]   -> haptic broadcast to the kiosk, LRA fallback
   * WristInboxWatch — Colin's voice off the ledger lands in the transcript
   * HR ring live from ledger (red pulse, purple beat)
-NOT ported (still v7-only): drift radar, code spitter, accent gates, vault
-scanning. SpecialistRouter NOT ported — retired upstream in v7 itself (Teglon
+NOT ported (still v7-only): drift radar, accent gates, vault scanning.
+RETIRED for v9 (not merely unported): the EmbeddedCodeSpitter — its payload
+was a stale v3 watchface b64, its manifest is dead, and autonomous git push
+violates operator-blessing doctrine. Its one live successor is bin_ast_health
+(ported 2026-12-08): parses every .py in ~/sovereign_rig/bin, surfaces via
+/ast and /status, so the rig's own scripts get the AST gate the mirror has.
+SpecialistRouter NOT ported — retired upstream in v7 itself (Teglon
 is the sole router; the class is autopsy-only there).
 Phage PORTED 2026-12-08: scrub_text + format_audit_report + /phage self-test;
 outbound scrub active on /msg payloads and LLM context.
@@ -443,6 +448,36 @@ def format_audit_report(filename, detections, total_chars_before, total_chars_af
         "╚═══════════════════════════════════════════════════════════════════════════╝"
     ])
     return "\n".join(lines)
+
+
+# --- v7 organ: bin_ast_health — ported 2026-12-08 (port 3) ---
+# REAL AST parse over the rig's bin/*.py — the rig reporting its own health.
+# Optional dir param added for testability (negative case). v7 line 1021.
+
+
+def bin_ast_health(bin_dir=None):
+    import ast as _ast
+    if bin_dir is None:
+        bin_dir = Path(os.path.expanduser("~/sovereign_rig/bin"))
+    bin_dir = Path(bin_dir)
+    if not bin_dir.exists():
+        return 0, [], 0
+    ok, bad = 0, []
+    for f in sorted(bin_dir.glob("*.py")):
+        try:
+            _ast.parse(f.read_text(encoding="utf-8", errors="replace"))
+            ok += 1
+        except Exception:
+            bad.append(f.name)
+    return ok, bad, ok + len(bad)
+
+
+# SANITIZE 2026-12-08 (port 3 decision): EmbeddedCodeSpitter is RETIRED for
+# v9, not ported. Rationale: its embedded payload is the obsolete v3
+# watchface zip (deploys now go through gradle from the colin-watchface
+# repo), its critical-file manifest describes a dead layout, and its
+# autonomous_git_push contradicts the operator-blessing doctrine. The class
+# survives in v7 and in the archive if update packs ever need extrusion.
 
 
 class LlamaCore:
@@ -1242,6 +1277,18 @@ class Bridge(tk.Tk):
             else:
                 self.say("WATSON", "PHAGE SELFTEST PASS — %d rule families "
                                    "fired, scrub is armed." % len(det), "watson")
+        elif low == "/ast":
+            self.say("SCULPTOR", raw, "sculptor")
+            ok, bad, tot = bin_ast_health()
+            if bad:
+                self.say("WATSON", "BIN AST HEALTH: %d/%d parse — BROKEN: %s"
+                                   % (ok, tot, ", ".join(bad)), "watson")
+            elif tot == 0:
+                self.say("WATSON", "BIN AST HEALTH: no .py files in "
+                                   "~/sovereign_rig/bin — nothing to check.", "watson")
+            else:
+                self.say("WATSON", "BIN AST HEALTH: %d/%d parse clean — all "
+                                   "bin scripts compile." % (ok, tot), "watson")
         elif low == "/status":
             self.say("SCULPTOR", raw, "sculptor")
             hr, age = self._hr
@@ -1249,10 +1296,14 @@ class Bridge(tk.Tk):
             hr_s = (f"{hr:.0f} bpm ({age:.0f}s old)"
                     if hr is not None and age is not None and age < 600
                     else "no pulse (off-wrist)")
+            b_ok, b_bad, b_tot = bin_ast_health()
+            bin_s = "bin %d/%d OK" % (b_ok, b_tot) + (
+                " [BROKEN: %s]" % ", ".join(b_bad) if b_bad else "")
             self.say("WATSON", f"bridge {'HOT' if bridge_status() else 'COLD'} · "
                                f"battery {batt if batt is not None else '—'}% · "
                                f"pulse {hr_s} · chair {self.council_active} · "
                                f"core {'BUSY' if self._llm_busy else 'IDLE'} · "
+                               f"{bin_s} · "
                                f"{self.frame_ms_avg():.1f} ms/frame", "watson")
         elif low.startswith("/summon"):
             self.say("SCULPTOR", raw, "sculptor")

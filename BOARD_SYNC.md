@@ -23,9 +23,13 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
 - [MERGE] v9 port 2 — Brunner phage scrub_text + format_audit_report +
   /phage self-test + outbound scrub on /msg and LLM payloads.
   Verified: ast_check OK (1,259 lines), tests 8/8 (6 rule families on bait).
+- [MERGE] v9 port 3 — bin_ast_health ported + wired (/ast, /status segment).
+  SCOPE DECISION: EmbeddedCodeSpitter RETIRED for v9 (stale v3 payload, dead
+  manifest, autonomous push vs operator-blessing doctrine).
+  Verified: ast_check OK (1,328 lines), test_port3 4/4 (rig bin 80/80 clean),
+  stream + phage regressions pass, staging==rig.
 
 ### TODO — merge track (order matters)
-- [MERGE] port 3 — EmbeddedCodeSpitter + bin_ast_health
 - [MERGE] port 4 — accent gates + sculptor_accent import wiring (fail-safe LOCKED)
 - [MERGE] port 5 — drift radar: drift baseline + persona_drift_report + PersonaDriftWatch
 - [MERGE] port 6 — vault scan: scan_vault_notes + get_ground_truth_block (FTS5 upgrade later)

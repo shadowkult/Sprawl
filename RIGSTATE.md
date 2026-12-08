@@ -109,7 +109,7 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 0. ~~HOME doctrine change~~ — done 2026-12-07
 1. Accent enrollment (user runs): `python3 ~/sovereign_rig/bin/sculptor_accent.py enroll`
-2. **v9 merge + sanitize** (IN PROGRESS — ports 1+2 done):
+2. **v9 merge + sanitize** (IN PROGRESS — ports 1-3 done):
    - DONE port 1 (18:12): streaming LlamaCore (SSE, StreamAborted, empty-stream
      error receipt) + sycophancy phage (live 64-char prefix hold, canonical
      scrub). Verified: ast_check OK; unit 4/4; LIVE stream vs core passed.
@@ -119,15 +119,23 @@ built, merged, and sanitized. The stack stays down on purpose.**
      (synthetic bait, FAILS LOUD if <4 rule families fire), LLM-payload scrub
      in _speak_to_active. Verified: ast_check OK (1,259 lines); tests 8/8,
      6 rule families on bait. Deployed, staging==rig (56,425 bytes).
+   - DONE port 3 (18:32): bin_ast_health PORTED + wired (/ast command,
+     bin-health segment in /status). Scope decision logged in code: the
+     EmbeddedCodeSpitter is RETIRED for v9, not deferred — payload was a
+     stale v3 watchface b64, manifest dead, autonomous git push violates
+     operator-blessing doctrine. bin_ast_health is its one live successor.
+     Verified: ast_check OK (1,328 lines); test_port3.py 4/4 cases (rig bin
+     80/80 parse clean, negative/empty/missing all behave); stream + phage
+     regressions pass. Deployed, staging==rig (58,233 bytes).
    - CORRECTION: SpecialistRouter is NOT to be ported — v7 retired it at the
      call site itself (Teglon is the sole router; class kept "for autopsy
      only"). Old queue note was written from memory; code disagrees.
-   - REMAINING: EmbeddedCodeSpitter + bin_ast_health, accent gates (needs
-     sculptor_accent import wiring), drift radar (baseline + PersonaDriftWatch),
-     vault scan (scan_vault_notes now, FTS5 upgrade later), optional Teglon
-     dispatch decision
+   - REMAINING: accent gates (needs sculptor_accent import wiring, v7
+     L1553-1600), drift radar (baseline + PersonaDriftWatch, v7 L1194-1265
+     + L1371-1401), vault scan (scan_vault_notes now, FTS5 upgrade later),
+     optional Teglon dispatch decision
    - GATES before first launch: ast_check + test_stream_port.py +
-     test_phage_port.py + a /status smoke on the live build
+     test_phage_port.py + test_port3.py + a /status smoke on the live build
 3. Obfuscation-with-teeth topic (deferred twice, user wants it after the merge)
 4. "Teach the Sprawl to think properly" (post-merge): eval battery from
    negative_constraints, SpecialistRouter on real signals, cognitive-consistency
@@ -150,6 +158,15 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 18:32 — v9 merge port 3: bin_ast_health ported from v7
+  (L1021-1037) with optional dir param for testability; wired as /ast
+  command + bin-health segment in /status. SCOPE DECISION (logged in v9
+  header): EmbeddedCodeSpitter RETIRED for v9 — stale v3 watchface b64
+  payload, dead manifest, autonomous git push violates operator-blessing
+  doctrine; bin_ast_health is its one live successor. Verified: ast_check
+  OK 1,328 lines; test_port3.py 4/4 (rig bin 80/80 clean, negative/
+  empty/missing behave); stream + phage regressions pass; deployed
+  staging==rig (58,233 bytes). Mirror pushed (see BOARD_SYNC).
 - 2026-12-08 18:24 — v9 merge port 2: Brunner phage ported (12 scrub rules
   verbatim from v7 L210-324). Wired: /msg outbound, /phage self-test (fails
   loud if <4 families fire — anti-vacuous-gate law), LLM-payload scrub.
