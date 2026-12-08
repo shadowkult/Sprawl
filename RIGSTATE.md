@@ -109,7 +109,7 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 0. ~~HOME doctrine change~~ — done 2026-12-07
 1. Accent enrollment (user runs): `python3 ~/sovereign_rig/bin/sculptor_accent.py enroll`
-2. **v9 merge + sanitize** (IN PROGRESS — ports 1-4 done):
+2. **v9 merge + sanitize** (IN PROGRESS — ports 1-5 done):
    - DONE port 1 (18:12): streaming LlamaCore (SSE, StreamAborted, empty-stream
      error receipt) + sycophancy phage (live 64-char prefix hold, canonical
      scrub). Verified: ast_check OK; unit 4/4; LIVE stream vs core passed.
@@ -142,15 +142,30 @@ built, merged, and sanitized. The stack stays down on purpose.**
      module load, all five statuses via fake module, armed/unarmed doctrine,
      denials exist); port3 + stream + phage regressions pass. Deployed,
      staging==rig (63,585 bytes).
+   - DONE port 5 (18:43): PERSONA DRIFT RADAR ported from v7 L1187-1265 +
+     L1371-1401 — drift baseline (~/.sprawl/persona_baseline.json, atomic
+     tmp+os.replace writes), persona_drift_report (difflib, zero-LLM; v9
+     adaptation: live state = fresh load_council_personas() codex read, not
+     a module-global PERSONAS), PersonaDriftWatch (5-min slow watch, speaks
+     ONLY on alert-STATE change), /drift + /drift accept commands, boot
+     check, WINTERMUTE/NEUROMANCER transcript voices (new winter/neuro chat
+     tags). v7 INHERITANCE FIX: PersonaDriftWatch._stop shadowed
+     threading.Thread._stop() and broke join() — latent in v7 (daemon never
+     joined), exposed by the port 5 gate; renamed to _halt. Rig baseline
+     captured on first report run (10 seats, 0% — canon as of today).
+     Verified: ast_check OK (1,606 lines); test_port5.py (live report,
+     capture atomicity, identical/small/major/dropped/extra seat math,
+     re-baseline, watch state-change doctrine with fast interval); port 3+4
+     + stream + phage regressions pass. Deployed, staging==rig (71,862
+     bytes).
    - CORRECTION: SpecialistRouter is NOT to be ported — v7 retired it at the
      call site itself (Teglon is the sole router; class kept "for autopsy
      only"). Old queue note was written from memory; code disagrees.
-   - REMAINING: drift radar (baseline + PersonaDriftWatch, v7 L1194-1265
-     + L1371-1401), vault scan (scan_vault_notes now, FTS5 upgrade later),
+   - REMAINING: vault scan (scan_vault_notes now, FTS5 upgrade later),
      optional Teglon dispatch decision
    - GATES before first launch: ast_check + test_stream_port.py +
-     test_phage_port.py + test_port3.py + test_port4.py + a /status smoke
-     on the live build
+     test_phage_port.py + test_port3.py + test_port4.py + test_port5.py +
+     a /status smoke on the live build
 3. Obfuscation-with-teeth topic (deferred twice, user wants it after the merge)
 4. "Teach the Sprawl to think properly" (post-merge): eval battery from
    negative_constraints, SpecialistRouter on real signals, cognitive-consistency
@@ -173,6 +188,14 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 18:43 — v9 merge port 5: PERSONA DRIFT RADAR ported from v7
+  (baseline + report + PersonaDriftWatch + /drift + /drift accept + boot
+  check + WINTERMUTE/NEUROMANCER voices). v9 adaptation: live persona state
+  is a fresh codex read, not a global. v7 INHERITANCE FIX: watch event
+  renamed _stop → _halt (shadowed Thread._stop, broke join; latent in v7,
+  caught by the port 5 gate). Rig baseline captured: 10 seats, 0% drift.
+  Verified: ast_check OK 1,606 lines; test_port5.py full math + watch
+  doctrine; all regressions pass; deployed staging==rig (71,862 bytes).
 - 2026-12-08 18:38 — v9 merge port 4: SCULPTOR ACCENT LOCK ported from v7
   (L1553-1600 import wiring + accent_gate; L2614-2632 armed doctrine).
   Wired: /accent status command; /msg (WRIST PUSH) gated when armed —

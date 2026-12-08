@@ -18,6 +18,9 @@ violates operator-blessing doctrine. Its one live successor is bin_ast_health
 Accent lock PORTED 2026-12-08 (port 4): accent_gate + armed-flag doctrine
 from v7, wired to v9's one off-device door (/msg wrist push). Gates arm only
 at enrollment; unconfigured = every door opens.
+Drift radar PORTED 2026-12-08 (port 5): persona_drift_report + drift
+baseline (~/.sprawl/persona_baseline.json) + PersonaDriftWatch (5-min slow
+watch, speaks only on alert-state change) + /drift and /drift accept.
 SpecialistRouter NOT ported — retired upstream in v7 itself (Teglon
 is the sole router; the class is autopsy-only there).
 Phage PORTED 2026-12-08: scrub_text + format_audit_report + /phage self-test;
@@ -545,6 +548,108 @@ def accent_gate(text):
                    % (r["matched"], r["needed"])), "LOCKED"
 
 
+# --- v9 PORT 5: PERSONA DRIFT RADAR (WINTERMUTE COMPUTES // NEUROMANCER
+# SPEAKS) — ported 2026-12-08 from v7 L1187-1265 + L1371-1401 ---------------
+# Deterministic drift measurement, zero LLM: every seat's live prompt is
+# compared against the Sculptor-accepted baseline in
+# ~/.sprawl/persona_baseline.json; drift = 100 * (1 - similarity). v9
+# adaptation: the live state is a fresh load_council_personas() call (the
+# codex re-read from disk), not a module-global PERSONAS dict — same shape,
+# one source of truth. No baseline on disk means first boot: capture it and
+# report 0 — the radar stays silent until something actually moves.
+DRIFT_ALERT_THRESHOLD = 10.0  # percent
+PERSONA_BASELINE_PATH = Path(os.path.expanduser("~/.sprawl/persona_baseline.json"))
+
+
+def _load_drift_baseline():
+    """Baseline = the council as last consciously accepted by the Sculptor."""
+    try:
+        with open(PERSONA_BASELINE_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("prompts"), dict) and data["prompts"]:
+            return data
+    except Exception:
+        pass
+    return {}
+
+
+def _capture_drift_baseline():
+    """Record the live codex state as the accepted canon. First boot only,
+    or explicit /drift accept after a conscious codex edit."""
+    live = load_council_personas()
+    data = {
+        "prompts": {pid: str(v.get("prompt", "")) for pid, v in live.items()},
+        "captured": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+    try:
+        PERSONA_BASELINE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PERSONA_BASELINE_PATH.with_suffix(".tmp")
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=1)
+        os.replace(tmp, PERSONA_BASELINE_PATH)
+    except Exception as e:
+        print("[!] drift baseline capture failed: %s" % e)
+    return data
+
+
+def persona_drift_report(threshold=DRIFT_ALERT_THRESHOLD):
+    """Every seat's live prompt vs the accepted baseline. A seat missing
+    from the codex is 100% drift. Extra seats are reported, not scored."""
+    import difflib
+    baseline = _load_drift_baseline()
+    if not baseline.get("prompts"):
+        baseline = _capture_drift_baseline()
+    live = load_council_personas()
+    canon_prompts = baseline["prompts"]
+    seats = {}
+    worst = 0.0
+    for pid, canon_prompt in canon_prompts.items():
+        loaded = live.get(pid)
+        if not loaded:
+            seats[pid] = {"drift": 100.0, "note": "seat dropped from codex"}
+            worst = max(worst, 100.0)
+            continue
+        ratio = difflib.SequenceMatcher(None, canon_prompt,
+                                        loaded.get("prompt", "")).ratio()
+        drift = round(100.0 * (1.0 - ratio), 1)
+        seats[pid] = {"drift": drift}
+        worst = max(worst, drift)
+    extra = [pid for pid in live if pid not in canon_prompts]
+    return {"seats": seats, "extra_seats": extra, "worst": worst,
+            "alert": worst >= threshold, "threshold": threshold}
+
+
+class PersonaDriftWatch(threading.Thread):
+    """Wintermute's slow watch. Re-measures every 5 minutes; speaks only when
+    the alert STATE changes — steady state is silence."""
+    INTERVAL = 300.0
+
+    def __init__(self, app):
+        super().__init__(daemon=True, name="PersonaDriftWatch")
+        self.app = app
+        self.last_alert = None
+        # v7 INHERITANCE FIX (2026-12-08): the event was self._stop, which
+        # shadows threading.Thread._stop() and broke join() with
+        # "'Event' object is not callable". Latent in v7 (daemon, never
+        # joined); exposed by the port 5 gate. Renamed to _halt.
+        self._halt = threading.Event()
+
+    def run(self):
+        while not self._halt.is_set():
+            if self._halt.wait(self.INTERVAL):
+                return
+            try:
+                rep = persona_drift_report()
+                if rep["alert"] != self.last_alert:
+                    self.last_alert = rep["alert"]
+                    self.app.after(0, self.app._on_drift_alert, rep)
+            except Exception:
+                pass
+
+    def stop(self):
+        self._halt.set()
+
+
 class LlamaCore:
     def __init__(self):
         self.params = load_llm_params()
@@ -924,6 +1029,7 @@ class Bridge(tk.Tk):
         self.chat.pack(fill=tk.BOTH, expand=True)
         for tag, col in (("author", NC_DIM), ("sculptor", NC_YELLOW),
                          ("watson", NC_CYAN), ("colin", "#3cff8c"),
+                         ("winter", "#00f0ff"), ("neuro", "#508cff"),
                          ("dim", "#565b66"), ("system", NC_RED)):
             self.chat.tag_configure(tag, foreground=col)
 
@@ -959,6 +1065,10 @@ class Bridge(tk.Tk):
         self._rail_highlight()
         self._mock_transcript()
         WristInboxWatch(self).start()
+        # Active-council daemon: Wintermute watches persona drift (port 5)
+        self.drift_watch = PersonaDriftWatch(self)
+        self.drift_watch.start()
+        self._check_persona_drift_at_boot()
 
     # ---------- transcript ----------
     def say(self, who, text, color="watson"):
@@ -976,6 +1086,36 @@ class Bridge(tk.Tk):
     def on_wrist_message(self, sender, text):
         color = "colin" if "COLIN" in sender.upper() else "watson"
         self.say(sender, text, color)
+
+    # ---------- drift radar (port 5, from v7 L3287-3313) ----------
+    def _check_persona_drift_at_boot(self):
+        try:
+            rep = persona_drift_report()
+            if rep["alert"]:
+                self._on_drift_alert(rep)
+        except Exception:
+            pass
+
+    def _on_drift_alert(self, rep):
+        seats_over = ", ".join(
+            "%s (%s%%)" % (self.personas.get(pid, {}).get("name", pid),
+                           s["drift"])
+            for pid, s in rep["seats"].items() if s["drift"] >= rep["threshold"]
+        ) or "codex structure"
+        if rep["alert"]:
+            self.say("WINTERMUTE",
+                     "[PERSONA DRIFT ALERT]\n"
+                     "- Drift >= %s%% in: %s\n"
+                     "- Measured against the accepted baseline "
+                     "(~/.sprawl/persona_baseline.json). Inspect the codex "
+                     "before trusting the voices; re-baseline with /drift "
+                     "accept only if the change was conscious."
+                     % (rep["threshold"], seats_over), "winter")
+        else:
+            self.say("NEUROMANCER",
+                     "[DRIFT RESOLVED]\n- Council back within %s%% of canon. "
+                     "Worst seat now %s%%.\n- The signal is clean again."
+                     % (rep["threshold"], rep["worst"]), "neuro")
 
     # ---------- organs ----------
     def _speak_to_active(self, text):
@@ -1328,7 +1468,8 @@ class Bridge(tk.Tk):
             self.say("WATSON", "Rituals: plain text = talk to active chair · "
                                "/msg <text> = dispatch to Colin's wrist · "
                                "/kick [ms] = haptic pulse · /status · /summon "
-                               "<seat> · /accent = lock status · /clear.", "watson")
+                               "<seat> · /drift [accept] · /accent = lock "
+                               "status · /clear.", "watson")
         elif low.startswith("/msg"):
             self.say("SCULPTOR", raw, "sculptor")
             txt = raw[4:].strip()
@@ -1370,6 +1511,43 @@ class Bridge(tk.Tk):
             else:
                 self.say("WATSON", "PHAGE SELFTEST PASS — %d rule families "
                                    "fired, scrub is armed." % len(det), "watson")
+        elif low == "/drift" or low.startswith("/drift "):
+            self.say("SCULPTOR", raw, "sculptor")
+            if low == "/drift accept":
+                old = persona_drift_report()
+                data = _capture_drift_baseline()
+                n = len(data.get("prompts", {}))
+                self.say("WATSON",
+                         "[PERSONA DRIFT BASELINE // NEUROMANCER SIGNS]\n"
+                         "- Council re-baselined: %d seat prompts recorded "
+                         "as accepted canon.\n"
+                         "- Previous worst drift was %s%% — now 0%% by "
+                         "definition.\n"
+                         "- The radar remembers this state. Future silent "
+                         "divergence trips the siren."
+                         % (n, old["worst"]), "watson")
+            else:
+                rep = persona_drift_report()
+                lines = ["[PERSONA DRIFT RADAR // WINTERMUTE COMPUTES]",
+                         "- Threshold: %s%% | Worst seat: %s%%"
+                         % (rep["threshold"], rep["worst"])]
+                for pid, s in sorted(rep["seats"].items(),
+                                     key=lambda kv: -kv[1]["drift"]):
+                    name = self.personas.get(pid, {}).get("name", pid)
+                    flag = "  <— DRIFT" if s["drift"] >= rep["threshold"] else ""
+                    note = " (%s)" % s["note"] if "note" in s else ""
+                    lines.append("- %s: %s%%%s%s" % (name, s["drift"], flag, note))
+                if rep["extra_seats"]:
+                    lines.append("- Codex added seats: %s"
+                                 % ", ".join(rep["extra_seats"]))
+                if rep["alert"]:
+                    lines.append("[NEUROMANCER // SIGNAL] Council drift >= "
+                                 "%s%%. The codex has diverged from canon. "
+                                 "Inspect sprawl_council_personas.md before "
+                                 "trusting the voices." % rep["threshold"])
+                else:
+                    lines.append("- Council stable. All seats within tolerance.")
+                self.say("WATSON", "\n".join(lines), "watson")
         elif low == "/accent":
             self.say("SCULPTOR", raw, "sculptor")
             if ACCENT_AVAILABLE:

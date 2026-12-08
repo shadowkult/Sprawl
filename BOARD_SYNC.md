@@ -34,9 +34,15 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   (unarmed = doors open, fail-safe).
   Verified: ast_check OK (1,428 lines), test_port4 (5 statuses, armed/
   unarmed doctrine, live module load), all regressions pass, staging==rig.
+- [MERGE] v9 port 5 — PERSONA DRIFT RADAR (baseline + persona_drift_report
+  + PersonaDriftWatch + /drift + /drift accept + WINTERMUTE/NEUROMANCER
+  voices). v9 adaptation: live state = fresh codex read. v7 INHERITANCE FIX:
+  watch event _stop → _halt (shadowed Thread._stop, broke join; caught by
+  gate). Rig baseline captured: 10 seats, 0%.
+  Verified: ast_check OK (1,606 lines), test_port5 (full math + watch
+  doctrine), all regressions pass, staging==rig.
 
 ### TODO — merge track (order matters)
-- [MERGE] port 5 — drift radar: drift baseline + persona_drift_report + PersonaDriftWatch
 - [MERGE] port 6 — vault scan: scan_vault_notes + get_ground_truth_block (FTS5 upgrade later)
 - [MERGE] decision — Teglon dispatch port (or document as v7-only)
 - [MERGE] final gates + bless + commit/push v9 to Sprawl mirror
