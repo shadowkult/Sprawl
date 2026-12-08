@@ -1,0 +1,69 @@
+# BOARD_SYNC — GitHub Projects board mirror of the RIGSTATE queue
+
+Board: https://github.com/users/shadowkult/projects/1
+Rule: the RIGSTATE.md queue (§5) is the source of truth; this file mirrors it
+as ready-to-run `gh` commands so the board and the rig never drift. Update
+BOTH at every milestone (same discipline as RIGSTATE §0).
+
+## One-time setup (user action, ~2 min)
+
+1. I install the `gh` binary into `~/.local/bin` (no sudo needed).
+2. You create a fine-grained PAT: github.com → Settings → Developer settings →
+   Fine-grained tokens → only "Projects" repository+account permission, write.
+   NEVER paste the token into chat. Then run yourself, once:
+   `gh auth login` (choose HTTPS, paste token) — or put it in `~/.config/gh/hosts.yml`.
+3. Say "sync board" — I run the commands below, mark current statuses, and from
+   then on every milestone updates the board in the same commit as RIGSTATE.
+
+## Items (as of 2026-12-08)
+
+### DONE
+- [MERGE] v9 port 1 — streaming LlamaCore + sycophancy phage (Rung 4).
+  Verified: ast_check OK, unit 4/4, live SSE stream vs core passed.
+- [MERGE] v9 port 2 — Brunner phage scrub_text + format_audit_report +
+  /phage self-test + outbound scrub on /msg and LLM payloads.
+  Verified: ast_check OK (1,259 lines), tests 8/8 (6 rule families on bait).
+
+### TODO — merge track (order matters)
+- [MERGE] port 3 — EmbeddedCodeSpitter + bin_ast_health
+- [MERGE] port 4 — accent gates + sculptor_accent import wiring (fail-safe LOCKED)
+- [MERGE] port 5 — drift radar: drift baseline + persona_drift_report + PersonaDriftWatch
+- [MERGE] port 6 — vault scan: scan_vault_notes + get_ground_truth_block (FTS5 upgrade later)
+- [MERGE] decision — Teglon dispatch port (or document as v7-only)
+- [MERGE] final gates + bless + commit/push v9 to Sprawl mirror
+- [MERGE] relaunch stack from merged build only (standing decision: stays down until here)
+
+### TODO — think track (post-merge)
+- [THINK] eval battery: golden prompts per seat; banned-phrase asserts from
+  negative_constraints; latency SLO; this is the judge for all later changes
+- [THINK] /ask → FTS5 on wrist bridge (watch query → BM25 → formatted reply)
+- [THINK] cognitive-consistency logging: routing outcomes, drift reports,
+  HR-stddev proxy (public Wear API gives HR samples, not IBIs — no real RMSSD)
+
+### TODO — rig track
+- [RIG] bridge auth: localhost bind + token, or Tailscale; kill 0.0.0.0 portproxy
+- [RIG] supervisor: systemd user units / watchdog for llama + bridge + cockpit
+- [RIG] accent enrollment (user runs: `python3 ~/sovereign_rig/bin/sculptor_accent.py enroll`)
+- [RIG] [EXIT] macro to top of MACROS list (one-line, on request)
+- [RIG] battery: adaptive polling if cortex drain matters
+
+### TODO — docs/topic track
+- [DOC] regenerate synthesis audit from live tree (v9-truthful) before external eyes
+- [TOPIC] obfuscation-with-teeth (deferred twice — after merge)
+
+## Sync commands (once gh is authed; project number 1, owner shadowkult)
+
+gh project item-add 1 --owner shadowkult --title "[MERGE] port 2: phage scrub + /phage" --body "scrub_text + format_audit_report + /phage from v7 lines 285-339; wire OUTBOUND_PAYLOAD scrub in send path"
+gh project item-add 1 --owner shadowkult --title "[MERGE] port 3: EmbeddedCodeSpitter + bin_ast_health" --body "v7 lines 346-450 + 1021-1037"
+gh project item-add 1 --owner shadowkult --title "[MERGE] port 4: accent gates" --body "v7 lines 1553-1600; fail-safe: no lock module = LOCKED"
+gh project item-add 1 --owner shadowkult --title "[MERGE] port 5: drift radar" --body "v7 lines 1194-1265 + 1371-1401"
+gh project item-add 1 --owner shadowkult --title "[MERGE] port 6: vault scan" --body "v7 lines 935-1020; FTS5 upgrade tracked separately"
+gh project item-add 1 --owner shadowkult --title "[MERGE] final gates + bless + push" --body "ast_check + test_stream_port + /status smoke; user blessing; commit to Sprawl mirror"
+gh project item-add 1 --owner shadowkult --title "[THINK] eval battery" --body "golden prompts per seat; negative_constraints as machine-readable asserts; latency SLO"
+gh project item-add 1 --owner shadowkult --title "[THINK] /ask -> FTS5" --body "wrist bridge /ask: BM25 over notes, formatted reply, <5ms, zero VRAM"
+gh project item-add 1 --owner shadowkult --title "[THINK] cognitive-consistency logging" --body "routing outcomes + drift + HR-stddev proxy to ledger; KCL-inspired: consistency over intensity"
+gh project item-add 1 --owner shadowkult --title "[RIG] bridge auth" --body "localhost bind + token or Tailscale; remove 0.0.0.0 portproxy exposure"
+gh project item-add 1 --owner shadowkult --title "[RIG] supervisor" --body "systemd user units / watchdog; closes relaunch-retry fragility"
+gh project item-add 1 --owner shadowkult --title "[RIG] accent enrollment (user)" --body "python3 ~/sovereign_rig/bin/sculptor_accent.py enroll"
+gh project item-add 1 --owner shadowkult --title "[DOC] regenerate synthesis audit" --body "from live tree, v9-truthful, before external review"
+gh project item-add 1 --owner shadowkult --title "[TOPIC] obfuscation-with-teeth" --body "deferred twice; scheduled after merge"

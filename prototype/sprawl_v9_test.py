@@ -1,0 +1,1277 @@
+#!/usr/bin/env python3
+"""
+THE SPRAWL // V9 TEST — MERGED COCKPIT (NC Bridge + v7 organs)
+=============================================================================
+TEST VERSION. The v8 NC Bridge body with the v7 organs grafted in:
+  * Llama Core (8080) — plain text goes to the ACTIVE CHAIR's persona
+  * council personas from the md codex, temp/max_tokens from cortex json
+  * /msg <text>  -> wrist bridge inbox/push to Colin (honest receipts)
+  * /kick [ms]   -> haptic broadcast to the kiosk, LRA fallback
+  * WristInboxWatch — Colin's voice off the ledger lands in the transcript
+  * HR ring live from ledger (red pulse, purple beat)
+NOT ported (still v7-only): drift radar, code spitter, accent gates, vault
+scanning. SpecialistRouter NOT ported — retired upstream in v7 itself (Teglon
+is the sole router; the class is autopsy-only there).
+Phage PORTED 2026-12-08: scrub_text + format_audit_report + /phage self-test;
+outbound scrub active on /msg payloads and LLM context.
+=============================================================================
+"""
+
+import json
+import math
+import os
+import re
+import subprocess
+import threading
+import time
+import tkinter as tk
+import urllib.request
+from collections import deque
+from pathlib import Path
+
+import pygame
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageTk
+
+# ---------------------------------------------------------------------------
+# NC palette
+# ---------------------------------------------------------------------------
+NC_BG      = "#060608"
+NC_YELLOW  = "#fcee0a"
+NC_BLUE    = "#3fb6ff"    # the frame
+NC_RED     = "#ff1e28"    # heart rate — deep red, no pink
+NC_PURPLE  = "#8c28ff"    # the beat — true violet
+NC_GREEN   = "#00ff9c"    # live state
+NC_GREEN_DIM = "#0f7a52"
+NC_CYAN    = "#00f0ff"
+NC_WHITE   = "#e8f6ff"
+NC_DIM     = "#3a3f4a"
+NC_PANEL   = "#0a0a10"
+
+NC_BLUE_RGB   = (63, 182, 255)
+NC_RED_RGB    = (255, 42, 109)
+NC_PURPLE_RGB = (140, 40, 255)
+NC_GREEN_RGB  = (0, 255, 156)
+
+# Pinned watch node (LAN) — loaded from rig config so the public mirror
+# carries no real address (SANITIZE 2026-12-08).
+def _pinned_node():
+    try:
+        p = Path("/home/shadowkult/sovereign_rig/config/watch_node.txt")
+        if p.exists():
+            val = p.read_text(encoding="utf-8", errors="replace").strip()
+            if val:
+                return val
+    except Exception:
+        pass
+    return "192.168.1.xxx"
+
+
+COLIN_ADB = _pinned_node() + ":5555"
+LEDGERS = [
+    os.path.expanduser("~/sovereign_rig/wrist_link_ledger.jsonl"),
+    os.path.expanduser("~/wrist_link_ledger.jsonl"),
+    os.path.expanduser("~/sovereign_rig/bin/wrist_link_ledger.jsonl"),
+]
+CORTEX_JSON = os.path.expanduser("~/sovereign_rig/config/sprawl_council_cortex.json")
+PERSONAS_MD = os.path.expanduser("~/sovereign_rig/config/sprawl_council_personas.md")
+LLAMA_URL = "http://127.0.0.1:8080/v1/chat/completions"
+
+# ---------------------------------------------------------------------------
+# council geometry (verified in v7)
+# ---------------------------------------------------------------------------
+
+def _pc_add(u, v): return (u[0] + v[0], u[1] + v[1])
+def _pc_mul(u, v): return (u[0] * v[0] - u[1] * v[1], u[0] * v[1] + u[1] * v[0])
+def _pc_conj(u): return (u[0], -u[1])
+def _pc_abs2(u): return u[0] * u[0] + u[1] * u[1]
+
+def _pc_div(u, v):
+    d = v[0] * v[0] + v[1] * v[1]
+    if d < 1e-12:
+        return (0.0, 0.0)
+    return ((u[0] * v[0] + u[1] * v[1]) / d, (u[1] * v[0] - u[0] * v[1]) / d)
+
+def _pc_translation(z0):
+    r2 = _pc_abs2(z0)
+    if r2 >= 0.999:
+        s = 0.995 / (r2 ** 0.5)
+        z0 = (z0[0] * s, z0[1] * s)
+        r2 = _pc_abs2(z0)
+    denom = max(1e-6, 1.0 - r2) ** 0.5
+    return ((1.0 / denom, 0.0), (-z0[0] / denom, -z0[1] / denom))
+
+def _pc_apply(m, z):
+    a, b = m
+    return _pc_div(_pc_add(_pc_mul(a, z), b),
+                   _pc_add(_pc_mul(_pc_conj(b), z), _pc_conj(a)))
+
+def _pc_normalize(m):
+    a, b = m
+    det = _pc_abs2(a) - _pc_abs2(b)
+    if det <= 1e-9:
+        return ((1.0, 0.0), (0.0, 0.0))
+    s = 1.0 / (det ** 0.5)
+    return ((a[0] * s, a[1] * s), (b[0] * s, b[1] * s))
+
+def _pc_compose(m1, m2):
+    a1, b1 = m1
+    a2, b2 = m2
+    a = _pc_add(_pc_mul(a1, a2), _pc_mul(b1, _pc_conj(b2)))
+    b = _pc_add(_pc_mul(a1, b2), _pc_mul(b1, _pc_conj(a2)))
+    return _pc_normalize((a, b))
+
+def _pc_inverse(m):
+    a, b = m
+    return (_pc_conj(a), (-b[0], -b[1]))
+
+def _pc_geodesic(p1, p2, samples=32):
+    det = p1[0] * p2[1] - p1[1] * p2[0]
+    if abs(det) < 1e-6:
+        return [p1, p2]
+    s1 = (_pc_abs2(p1) + 1.0) * 0.5
+    s2 = (_pc_abs2(p2) + 1.0) * 0.5
+    cx = (s1 * p2[1] - s2 * p1[1]) / det
+    cy = (p1[0] * s2 - p2[0] * s1) / det
+    r2 = cx * cx + cy * cy - 1.0
+    if r2 <= 1e-9:
+        return [p1, p2]
+    r = r2 ** 0.5
+    a1 = math.atan2(p1[1] - cy, p1[0] - cx)
+    a2 = math.atan2(p2[1] - cy, p2[0] - cx)
+    best = None
+    for delta in (((a2 - a1 + math.pi) % (2 * math.pi)) - math.pi,
+                  (((a1 - a2 + math.pi) % (2 * math.pi)) - math.pi)):
+        pts, inside = [], 0
+        for i in range(samples + 1):
+            ang = a1 + delta * i / samples
+            px, py = cx + r * math.cos(ang), cy + r * math.sin(ang)
+            pts.append((px, py))
+            if px * px + py * py <= 1.0:
+                inside += 1
+        if best is None or inside > best[0]:
+            best = (inside, pts)
+    return best[1]
+
+COUNCIL = [
+    ("lib",         "LIB",      (0.28, 0.20),  (255, 210, 60),  "MAIN"),
+    ("winter",      "WINTER",   (-0.22, 0.24), (0, 240, 255),   "CANONICAL"),
+    ("jack",        "JACK",     (-0.42, -0.26), (255, 140, 30), "CANONICAL"),
+    ("chrome",      "CHROME",   (0.44, -0.30), (120, 220, 255), "CANONICAL"),
+    ("watson",      "WATSON",   (0.14, -0.56), (252, 238, 10),  "CANONICAL"),
+    ("colin",       "COLIN",    (-0.64, 0.16), (60, 255, 140),  "HARDWARE"),
+    ("neuro",       "NEURO",    (-0.54, 0.56), (80, 140, 255),  "CANONICAL"),
+    ("dixie",       "DIXIE",    (0.68, 0.42),  (0, 255, 190),   "CANONICAL"),
+    ("gentry",      "GENTRY",   (0.18, 0.84),  (200, 80, 255),  "CANONICAL"),
+    ("antechamber", "CONCLAVE", (-0.24, -0.85), (255, 42, 109), "QUARANTINED"),
+]
+EDGES = [("core", "lib"), ("core", "chrome"), ("core", "colin"), ("winter", "neuro")]
+
+# ---------------------------------------------------------------------------
+# live data
+# ---------------------------------------------------------------------------
+
+def latest_hr():
+    for path in LEDGERS:
+        if not os.path.exists(path):
+            continue
+        hr = ts = None
+        try:
+            with open(path, "r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if "BIOMETRIC_TELEMETRY" not in line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                        det = rec.get("details", {})
+                        if det.get("hr") is not None:
+                            hr, ts = det.get("hr"), rec.get("timestamp")
+                    except Exception:
+                        continue
+        except Exception:
+            continue
+        if hr is not None:
+            try:
+                return float(hr), time.time() - float(ts)
+            except Exception:
+                return float(hr), None
+    return None, None
+
+
+def bridge_status():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:8765/status", timeout=1.0) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def watch_battery():
+    try:
+        res = subprocess.run(["adb", "-s", COLIN_ADB, "shell", "dumpsys", "battery"],
+                             capture_output=True, text=True, timeout=2.5)
+        for ln in res.stdout.splitlines():
+            if "level" in ln:
+                return int(ln.strip().split()[-1])
+    except Exception:
+        pass
+    return None
+
+# ---------------------------------------------------------------------------
+# personas: md codex over generic skeleton, temps from cortex json
+# ---------------------------------------------------------------------------
+
+def load_council_personas():
+    personas = {}
+    for pid, label, _u, _rgb, status in COUNCIL:
+        personas[pid] = {
+            "name": label,
+            "prompt": (f"You are {label}, a seat on the Sprawl council — a "
+                       f"cyberpunk crew of intelligences run by the Sculptor "
+                       f"from the DreddVictus rig. Stay in character. Be brief, "
+                       f"dense, street-real. Never say you are an AI assistant. "
+                       f"Status: {status}."),
+        }
+    # full prompts from the md codex (v7 parsing, condensed)
+    md = Path(PERSONAS_MD)
+    if md.exists():
+        try:
+            md_text = md.read_text(encoding="utf-8", errors="replace")
+            universal = ""
+            m_univ = re.search(
+                r"### Universal Council Governance Invariants[\s\S]*?(?=---\s*\n## |\Z)",
+                md_text)
+            if m_univ:
+                universal = m_univ.group(0).strip()
+            seat_map = [("JACK", "jack"), ("DIXIE", "dixie"), ("WINTERMUTE", "winter"),
+                        ("LIBRARIAN", "lib"), ("NEUROMANCER", "neuro"),
+                        ("CHROME", "chrome"), ("GENTRY", "gentry"),
+                        ("WATSON", "watson"), ("COLIN", "colin"),
+                        ("ANTECHAMBER", "antechamber"), ("CONCLAVE", "antechamber")]
+            for sec in re.split(r"(?m)^##\s+", md_text)[1:]:
+                sec_clean = sec.strip()
+                first_line = sec_clean.split("\n")[0].upper()
+                for token, pid in seat_map:
+                    if token in first_line and pid in personas:
+                        personas[pid]["prompt"] = f"{universal}\n\n## {sec_clean}"
+                        break
+        except Exception as e:
+            print(f"[!] codex load: {e}")
+    return personas
+
+
+def load_llm_params():
+    params = {"temperature": 0.35, "max_tokens": 512}
+    try:
+        with open(CORTEX_JSON, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        params["temperature"] = float(d.get("temperature", 0.35))
+        params["max_tokens"] = int(d.get("max_tokens", 512))
+    except Exception:
+        pass
+    return params
+
+# ---------------------------------------------------------------------------
+# Llama core — thread-offloaded, honest errors
+# ---------------------------------------------------------------------------
+
+# --- v7 organ: StreamAborted + SYCOPHANCY PHAGE (Rung 4) — ported 2026-12-08 ---
+# The 3B must never police its own tone. Deterministic scrubbers enforce the
+# invariant: openers stripped live at the head of the stream (first 64 chars
+# held until an opener verdict is possible), closers elided from the record.
+
+class StreamAborted(Exception):
+    """Raised by the token callback to cut an active inference stream (v7 Rung 1.5)."""
+    pass
+
+
+SYCOPHANCY_OPENERS = re.compile(
+    r"(?i)^(?:\s*)(?:certainly|sure|of course|absolutely|great question|"
+    r"excellent question|good question|i'?d be happy to|i can help(?: you)?(?: with)?|"
+    r"happy to help|hello[!,]?|hi[!,]?|greetings)"
+    r"(?:,?\s*(?:sculptor|operator))?"
+    r"(?:[!,.\u2014-]+\s*|\s+)"
+)
+
+SYCOPHANCY_CLOSERS = re.compile(
+    r"(?i)\s*(?:would you like(?: me| to)?|feel free to|let me know if|"
+    r"is there anything else|hope this helps|do you want me to|shall i|"
+    r"if you have any(?: other)? questions|let me know what)[^\n]*\.?\s*$"
+)
+
+
+def scrub_sycophancy_prefix(prefix):
+    """Live gate: strip a banned opener from the head of a stream."""
+    m = SYCOPHANCY_OPENERS.match(prefix)
+    if m:
+        stripped = prefix[m.end():].lstrip(" ,.!-\u2014")
+        return stripped, ["banned opener elided: '%s'" % m.group(0).strip()]
+    return prefix, []
+
+
+def scrub_sycophancy(text):
+    """Canonical record scrub: openers at head, closers at tail."""
+    changes = []
+    cleaned = text
+    m = SYCOPHANCY_OPENERS.match(cleaned)
+    if m:
+        cleaned = cleaned[m.end():].lstrip(" ,.!-\u2014")
+        changes.append("banned opener elided: '%s'" % m.group(0).strip())
+    new = SYCOPHANCY_CLOSERS.sub("", cleaned)
+    if new != cleaned:
+        cleaned = new.rstrip()
+        changes.append("trailing sycophantic filler elided from record")
+    return cleaned, changes
+
+
+# --- v7 organ: BRUNNER PHAGE (privacy scrubber) — ported 2026-12-08 ---
+# Deterministic, zero-token PII purge for anything leaving the cockpit:
+# wrist payloads and LLM context. v7 lines 210-324.
+# SANITIZE 2026-12-08: the pinned watch node comes from _pinned_node()
+# (rig config, defined at module top) so the public mirror carries no
+# real LAN address. Fallback placeholder keeps the rule armed.
+
+SCRUB_RULES = [
+    {
+        "category": "HARDWARE_FINGERPRINT",
+        "pattern": r"\b(?:[0-9A-Fa-f]{2}[:-]){5}(?:[0-9A-Fa-f]{2})\b",
+        "replacement": "[MAC_ADDR_SCRUBBED]",
+        "desc": "Hardware MAC / Bluetooth BSSID"
+    },
+    {
+        "category": "NETWORK_FINGERPRINT",
+        "pattern": r"\b" + re.escape(_pinned_node()) + r"(?::5555)?\b",
+        "replacement": "[LOCAL_PINNED_NODE:PORT]",
+        "desc": "Colin Fixed Static IP / Port"
+    },
+    {
+        "category": "NETWORK_FINGERPRINT",
+        "pattern": r"\b192\.168\.\d{1,3}\.\d{1,3}\b",
+        "replacement": "[LAN_SUBNET_REDACTED]",
+        "desc": "Private LAN IP Address"
+    },
+    {
+        "category": "NETWORK_FINGERPRINT",
+        "pattern": r"\b(?:(?:10|127)\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})\b",
+        "replacement": "[PRIVATE_ADDR_REDACTED]",
+        "desc": "RFC1918 10/8 + 172.16/12 + loopback — live-fire caught this leak"
+    },
+    {
+        "category": "HARDWARE_FINGERPRINT",
+        "pattern": r"\b(?:SM-R930|SM-R940|SM-R950|SM-R960|Galaxy Watch [4567]|AppleWatch\d+,\d+)\b",
+        "replacement": "[PHYSIOLOGICAL_WEARABLE_NODE]",
+        "desc": "Specific Wearable Model Fingerprint"
+    },
+    {
+        "category": "SYSTEM_SERIAL",
+        "pattern": r"\bro\.serialno=[a-zA-Z0-9]+\b",
+        "replacement": "ro.serialno=[SERIAL_REDACTED]",
+        "desc": "Android OS Hardware Serial"
+    },
+    {
+        "category": "ENDOCRINE_VECTOR",
+        "pattern": r"(?i)\b(?:Androtardyl|Testoviron|Sustanon(?:\s*250)?|Nebido|Delatestryl|Depo-Testosterone|Estradiol(?:\s*Valerate)?|Spironolactone|Cyproterone|Lupron|Bicalutamide|Finasteride|Dutasteride)\b",
+        "replacement": "[PHARMACOKINETIC_MODULATOR_REDACTED]",
+        "desc": "Specific Exogenous Hormone / Endocrine Therapy Name"
+    },
+    {
+        "category": "ENDOCRINE_DOSAGE",
+        "pattern": r"(?i)\b\d+(?:\.\d+)?\s*(?:ml|mg)\s*(?:subcutaneously|subq|intramuscularly|im|every\s*\d+\s*(?:weeks?|days?)|weekly|bi-weekly|fortnightly)\b",
+        "replacement": "[DOSAGE_INTERVAL_MASKED]",
+        "desc": "Specific Hormone Administration Dosage & Route"
+    },
+    {
+        "category": "DEMOGRAPHIC_INFERENCE",
+        "pattern": r"(?i)\b(?:biological\s+female|biological\s+male|transgender|transmasculine|transfeminine|assigned\s+(?:female|male)\s+at\s+birth|AFAB|AMAB|FTM|MTF)\b",
+        "replacement": "[PHENOTYPIC_VECTOR_ANONYMIZED]",
+        "desc": "Categorical Demographic / Sex Assignment Vector"
+    },
+    {
+        "category": "BIOMETRIC_WAVEFORM",
+        "pattern": r"(?i)\[\s*(?:\d{3,4}\s*,\s*){8,}\d{3,4}\s*\]",
+        "replacement": "[RAW_PPG_WAVEFORM_COLLAPSED_TO_AGGREGATE]",
+        "desc": "Dense Inter-Beat-Interval (IBI) / PPG Micro-Pulse Stream"
+    },
+    {
+        "category": "GEOLOCATION_LEAK",
+        "pattern": r"\b[-+]?(?:[1-8]?\d(?:\.\d{4,})|90(?:\.0{4,})?)\s*,\s*[-+]?(?:180(?:\.0{4,})?|(?:1[0-7]\d|[1-9]?\d)(?:\.\d{4,}))\b",
+        "replacement": "[GEO_COORDINATE_MASKED]",
+        "desc": "High-Precision GPS Coordinate Pair"
+    },
+    {
+        "category": "NETWORK_FINGERPRINT",
+        "pattern": r"(?i)\bssid\s*[:=\s]\s*[\"']?([a-zA-Z0-9_\-\s]{3,32})[\"']?",
+        "replacement": "SSID: [SSID_ANONYMIZED]",
+        "desc": "Local WiFi SSID Network Name"
+    }
+]
+
+
+def scrub_text(content):
+    detections = []
+    sanitized = content
+    for rule in SCRUB_RULES:
+        matches = list(re.finditer(rule["pattern"], sanitized))
+        if matches:
+            detections.append({
+                "category": rule["category"],
+                "desc": rule["desc"],
+                "count": len(matches)
+            })
+            sanitized = re.sub(rule["pattern"], rule["replacement"], sanitized)
+    return sanitized, detections
+
+
+def format_audit_report(filename, detections, total_chars_before, total_chars_after):
+    lines = [
+        "╔═══════════════════════════════════════════════════════════════════════════╗",
+        "║     THE SPRAWL SOVEREIGN SCRUBBER // BRUNNER PHAGE PRIVACY AUDIT         ║",
+        "╠═══════════════════════════════════════════════════════════════════════════╣",
+        "║ TARGET STREAM : %-57s ║" % filename[:57],
+        "║ STATUS        : %-41s ║" % ("PROTECTED [ZERO LEAKS DETECTED]" if not detections else "SCRUBBED [DEFENSIVE PURGE APPLIED]"),
+        "╟───────────────────────────────────────────────────────────────────────────╢"
+    ]
+    if not detections:
+        lines.append("║  [✓] All invariants clear. No demographic or hardware signatures found.  ║")
+    else:
+        lines.append("║ RECEPTOR PURGES & ANONYMIZATIONS APPLIED:                                 ║")
+        for d in detections:
+            lines.append("║  • %-26s : %-44s║" % ("[%s]" % d["category"], "%s (x%s)" % (d["desc"], d["count"])))
+    lines.extend([
+        "╟───────────────────────────────────────────────────────────────────────────╢",
+        "║ BUFFER SIZE   : Before: %-6s chars | After: %-6s chars                  ║" % (total_chars_before, total_chars_after),
+        "║ PROTOCOL      : Air-Gapped POSIX Scrubber // Deterministic Containment    ║",
+        "╚═══════════════════════════════════════════════════════════════════════════╝"
+    ])
+    return "\n".join(lines)
+
+
+class LlamaCore:
+    def __init__(self):
+        self.params = load_llm_params()
+
+    def ask(self, messages, on_done, on_error, on_token=None):
+        def worker():
+            payload = {
+                "messages": messages,
+                "temperature": self.params["temperature"],
+                "max_tokens": self.params["max_tokens"],
+                "stream": True,
+            }
+            full = []
+            try:
+                req = urllib.request.Request(
+                    LLAMA_URL,
+                    data=json.dumps(payload).encode("utf-8"),
+                    headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=180) as resp:
+                    for line in resp:
+                        line_str = line.decode("utf-8", "replace").strip()
+                        if not line_str or line_str == "data: [DONE]":
+                            continue
+                        if not line_str.startswith("data: "):
+                            continue
+                        try:
+                            chunk = json.loads(line_str[6:])
+                            token = chunk["choices"][0].get(
+                                "delta", {}).get("content", "")
+                        except Exception:
+                            continue
+                        if token:
+                            full.append(token)
+                            if on_token:
+                                # Callback exceptions must propagate
+                                # (StreamAborted), not be swallowed here.
+                                on_token(token)
+            except StreamAborted:
+                # Operator abort: dropping the connection cancels generation
+                # server-side; the partial reply is kept honest.
+                on_done("".join(full))
+                return
+            except Exception as e:
+                on_error("[!] LlamaCore link notice: %s — is the core up on 8080?" % e)
+                return
+            if not full:
+                on_error("[!] LlamaCore returned an empty stream — core up "
+                         "but silent; check 8080 health and queue.")
+                return
+            on_done("".join(full))
+
+        threading.Thread(target=worker, daemon=True, name="llama-ask").start()
+
+# ---------------------------------------------------------------------------
+# neon renderer (v8, unchanged)
+# ---------------------------------------------------------------------------
+
+class NeonDisk:
+    BLOOM_DIV = 3
+
+    def __init__(self, size=640):
+        pygame.font.init()
+        self.resize(size)
+
+    def resize(self, size):
+        self.size = size
+        self.base = pygame.Surface((size, size))
+        self.emissive = pygame.Surface((size, size))
+        self._bg = None
+        self._base_img = None
+        self._base_small = None
+        self._lut = [min(255, int(v * 1.7)) for v in range(256)] * 3
+        try:
+            import numpy as _np
+            self._np = _np
+        except Exception:
+            self._np = None
+
+    def _pil_from_surface(self, surf):
+        if self._np is not None:
+            arr = self._np.transpose(pygame.surfarray.array3d(surf), (1, 0, 2))
+            return Image.fromarray(arr)
+        return Image.frombytes("RGB", surf.get_size(),
+                               pygame.image.tostring(surf, "RGB"))
+
+    def _base_images(self):
+        if self._base_img is None:
+            self._base_img = self._pil_from_surface(self._field())
+            bs = self.size // self.BLOOM_DIV
+            self._base_small = self._base_img.resize((bs, bs), Image.BILINEAR)
+        return self._base_img, self._base_small
+
+    def _field(self):
+        if self._bg is not None and self._bg.get_width() == self.size:
+            return self._bg
+        s = self.size
+        c = s // 2
+        r = c - 8
+        surf = pygame.Surface((s, s))
+        surf.fill((4, 4, 7))
+        m = 2
+        pygame.draw.rect(surf, (44, 48, 58), (m, m, s - 2 * m, s - 2 * m), 3,
+                         border_radius=14)
+        pygame.draw.rect(surf, (14, 15, 20),
+                         (m + 4, m + 4, s - 2 * m - 8, s - 2 * m - 8), 2,
+                         border_radius=11)
+        for sx, sy in ((14, 14), (s - 14, 14), (14, s - 14), (s - 14, s - 14)):
+            pygame.draw.circle(surf, (58, 62, 74), (sx, sy), 4)
+            pygame.draw.circle(surf, (22, 24, 30), (sx, sy), 2)
+        for i in range(1, 7):
+            rr = int(r * i / 6)
+            col = (8, 9, 14) if i % 2 else (6, 7, 11)
+            pygame.draw.circle(surf, col, (c, c), rr, 1)
+        for i in range(12):
+            ang = i * math.pi / 6
+            pygame.draw.line(surf, (7, 8, 12), (c, c),
+                             (c + r * math.cos(ang), c + r * math.sin(ang)), 1)
+        self._bg = surf
+        return surf
+
+    def render(self, view, active, hr, age, t):
+        s = self.size
+        c = s // 2
+        r = c - 8
+        em = self.emissive
+        em.fill((0, 0, 0))
+        pulse = 0.5 + 0.5 * math.sin(t * 2 * math.pi / 1.7)
+
+        def to_scr(u):
+            z = _pc_apply(view, u)
+            if _pc_abs2(z) > 0.995:
+                return None
+            return (c + z[0] * r, c + z[1] * r)
+
+        pt_of = {pid: u for pid, _, u, _, _ in COUNCIL}
+        edges = list(EDGES)
+        if active in pt_of and active != "antechamber":
+            edges.append(("core", active))
+        for a_id, b_id in edges:
+            pa = (0.0, 0.0) if a_id == "core" else pt_of[a_id]
+            pb = (0.0, 0.0) if b_id == "core" else pt_of[b_id]
+            poly = _pc_geodesic(pa, pb)
+            pts = []
+            dead = False
+            for u in poly:
+                p = to_scr(u)
+                if p is None:
+                    dead = True
+                    break
+                pts.append(p)
+            if dead or len(pts) < 2:
+                continue
+            hot = active in (a_id, b_id)
+            wide = (0, 70, 90) if hot else (0, 40, 52)
+            bright = (0, 240, 255) if hot else (0, 130, 165)
+            pygame.draw.lines(em, wide, False, pts, 5)
+            pygame.draw.lines(em, bright, False, pts, 2)
+
+        rect = pygame.Rect(c - r, c - r, 2 * r, 2 * r)
+        pygame.draw.circle(em, (10, 45, 80), (c, c), r, 8)
+        pygame.draw.circle(em, (20, 115, 200), (c, c), r, 3)
+        pygame.draw.circle(em, NC_BLUE_RGB, (c, c), r, 1)
+        for i in range(24):
+            ang = i * math.pi / 12
+            tick = 10 if i % 2 else 16
+            x1 = c + (r - tick) * math.cos(ang)
+            y1 = c + (r - tick) * math.sin(ang)
+            x2 = c + (r - 2) * math.cos(ang)
+            y2 = c + (r - 2) * math.sin(ang)
+            pygame.draw.line(em, (15, 85, 150), (x1, y1), (x2, y2), 1)
+
+        for pid, label, u, rgb, status in COUNCIL:
+            p = to_scr(u)
+            if p is None:
+                continue
+            rad = 16 if pid == active else 10
+            gain = 0.55 + 0.45 * pulse if pid == active else 0.42
+            glow = tuple(min(255, int(v * gain)) for v in rgb)
+            pygame.draw.circle(em, glow, (int(p[0]), int(p[1])), rad, 3)
+
+        if hr is not None and (age is None or age < 600):
+            ring_col = NC_RED_RGB
+        else:
+            ring_col = (34, 36, 46)
+        pygame.draw.arc(em, tuple(int(v * 0.5) for v in ring_col), rect,
+                        -math.radians(34), math.radians(34), 8)
+        seg_ang = math.radians(-32 + 64 * (0.5 + 0.5 * math.sin(t * 2 * math.pi / 2.4)))
+        seg_r = r - 2
+        sx = c + seg_r * math.cos(seg_ang)
+        sy = c - seg_r * math.sin(seg_ang)
+        if ring_col != (34, 36, 46):
+            pygame.draw.circle(em, NC_PURPLE_RGB, (int(sx), int(sy)), 4)
+
+        sweep_ang = (t * 0.22) % (2 * math.pi)
+        for k in range(4):
+            a = sweep_ang - k * 0.05
+            fade = max(0.03, 0.26 - k * 0.07)
+            col = tuple(int(v * fade) for v in NC_BLUE_RGB)
+            pygame.draw.line(em, col, (c, c),
+                             (c + r * math.cos(a), c - r * math.sin(a)),
+                             2 if k == 0 else 1)
+
+        base_img, base_small = self._base_images()
+        em_img = self._pil_from_surface(em)
+        bs = s // self.BLOOM_DIV
+        small = em_img.resize((bs, bs), Image.BILINEAR)
+        glow = small.filter(ImageFilter.GaussianBlur(radius=2))
+        core_small = ImageChops.add(base_small, small)
+        core_small = ImageChops.add(core_small, glow.point(self._lut))
+        frame = core_small.resize((s, s), Image.BILINEAR)
+        frame = ImageChops.add(frame, em_img)
+        return frame
+
+# ---------------------------------------------------------------------------
+# wrist inbox tailer (v7 organ, adapted)
+# ---------------------------------------------------------------------------
+
+class WristInboxWatch(threading.Thread):
+    POLL_S = 2.0
+
+    def __init__(self, app):
+        super().__init__(daemon=True, name="WristInboxWatch")
+        self.app = app
+        self._stop = threading.Event()
+        self._state = None
+
+    def run(self):
+        while not self._stop.wait(self.POLL_S):
+            try:
+                path = next((p for p in LEDGERS if os.path.exists(p)), None)
+                if not path:
+                    continue
+                st = os.stat(path)
+                cur = (path, st.st_ino, st.st_size)
+                if self._state is None or cur[0] != self._state[0] or cur[1] != self._state[1]:
+                    self._state = cur  # attach at END, no history replay
+                    continue
+                if st.st_size <= self._state[2]:
+                    self._state = cur
+                    continue
+                with open(path, "r", encoding="utf-8", errors="replace") as f:
+                    f.seek(self._state[2])
+                    new_text = f.read()
+                self._state = (path, st.st_ino, os.path.getsize(path))
+                for line in new_text.splitlines():
+                    if "WRIST_MSG" not in line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                        det = rec.get("details", {})
+                        sender = det.get("sender", "COLIN")
+                        text = det.get("text", "")
+                        if text:
+                            self.app.after(0, self.app.on_wrist_message, sender, text)
+                    except Exception:
+                        continue
+            except Exception:
+                continue
+
+    def stop(self):
+        self._stop.set()
+
+# ---------------------------------------------------------------------------
+# the Bridge — v8 body, v7 organs wired
+# ---------------------------------------------------------------------------
+
+class Bridge(tk.Tk):
+    FRAME_MS = 40
+
+    def __init__(self):
+        super().__init__()
+        self.title("THE SPRAWL // v9 TEST — MERGED COCKPIT (organs live)")
+        self.configure(bg=NC_BG)
+        self.geometry("1280x820")
+        self.council_active = "lib"
+        self.t0 = time.time()
+        self._ft = []
+        self._llm_busy = False
+        self.personas = load_council_personas()
+        self.llama = LlamaCore()
+        self.history = {pid: deque(maxlen=8) for pid, *_ in COUNCIL}
+
+        ribbon = tk.Frame(self, bg=NC_BG, height=28)
+        ribbon.pack(fill=tk.X, padx=10, pady=(8, 2))
+        self.diode_core = tk.Label(ribbon, text="◉ CORE 8080", bg=NC_BG,
+                                   fg=NC_GREEN, font=("Consolas", 9, "bold"))
+        self.diode_core.pack(side=tk.LEFT, padx=(2, 10))
+        self.diode_bridge = tk.Label(ribbon, text="◌ BRIDGE", bg=NC_BG,
+                                     fg=NC_DIM, font=("Consolas", 9, "bold"))
+        self.diode_bridge.pack(side=tk.LEFT, padx=10)
+        self.diode_colin = tk.Label(ribbon, text="◌ COLIN", bg=NC_BG,
+                                    fg=NC_DIM, font=("Consolas", 9, "bold"))
+        self.diode_colin.pack(side=tk.LEFT, padx=10)
+        self.lbl_chair = tk.Label(ribbon, text="", bg=NC_BG,
+                                  fg=NC_YELLOW, font=("Consolas", 9, "bold"))
+        self.lbl_chair.pack(side=tk.LEFT, padx=(14, 0))
+        self.lbl_fps = tk.Label(ribbon, text="", bg=NC_BG,
+                                fg=NC_GREEN, font=("Consolas", 9))
+        self.lbl_fps.pack(side=tk.RIGHT, padx=10)
+        self.lbl_clock = tk.Label(ribbon, text="--:--", bg=NC_BG,
+                                  fg=NC_WHITE, font=("Consolas", 10))
+        self.lbl_clock.pack(side=tk.RIGHT, padx=(10, 2))
+        self.lbl_batt = tk.Label(ribbon, text="", bg=NC_BG,
+                                 fg=NC_GREEN, font=("Consolas", 10))
+        self.lbl_batt.pack(side=tk.RIGHT, padx=10)
+        tk.Frame(self, bg="#0a2a3d", height=1).pack(fill=tk.X, padx=10)
+
+        body = tk.Frame(self, bg=NC_BG)
+        body.pack(fill=tk.BOTH, expand=True, padx=10, pady=2)
+
+        rail = tk.Frame(body, bg=NC_BG, width=148)
+        rail.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 6))
+        rail.pack_propagate(False)
+        tk.Label(rail, text="COUNCIL", bg=NC_BG, fg=NC_YELLOW,
+                 font=("Consolas", 9, "bold")).pack(anchor="w", pady=(0, 4))
+        self.rail_rows = {}
+        for pid, label, _u, rgb, status in COUNCIL:
+            row = tk.Frame(rail, bg="#0a0a10", cursor="hand2")
+            row.pack(fill=tk.X, pady=1, ipady=2, padx=1)
+            col = "#%02x%02x%02x" % rgb
+            inside = tk.Frame(row, bg="#0a0a10")
+            inside.pack(fill=tk.X, padx=6, pady=1)
+            dot = tk.Label(inside, text="●", bg="#0a0a10", fg=col,
+                           font=("Consolas", 8))
+            dot.pack(side=tk.LEFT)
+            name = tk.Label(inside, text=label, bg="#0a0a10", fg="#c8d6e5",
+                            font=("Consolas", 9, "bold"))
+            name.pack(side=tk.LEFT, padx=(4, 0))
+            stat = tk.Label(row, text=status, bg="#0a0a10",
+                            fg="#565b66" if status != "QUARANTINED" else NC_RED,
+                            font=("Consolas", 7))
+            stat.pack(anchor="w", padx=18)
+            for w in (row, inside, dot, name, stat):
+                w.bind("<Button-1>", lambda _e, p=pid: self._summon(p))
+            self.rail_rows[pid] = (row, name, stat)
+
+        self.disk = tk.Canvas(body, bg=NC_BG, highlightthickness=0, width=680, height=680)
+        self.disk.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.disk.bind("<ButtonPress-1>", self._press)
+        self.disk.bind("<B1-Motion>", self._motion)
+        self.disk.bind("<ButtonRelease-1>", self._release)
+        self.disk.bind("<Configure>", self._on_resize)
+        self._photo = None
+
+        right = tk.Frame(body, bg=NC_BG, width=430)
+        right.pack(side=tk.RIGHT, fill=tk.Y, padx=(8, 0))
+        right.pack_propagate(False)
+        tk.Frame(right, bg="#0a2a3d", height=1).pack(fill=tk.X, pady=(0, 6))
+        tk.Label(right, text="TRANSCRIPT", bg=NC_BG, fg=NC_YELLOW,
+                 font=("Consolas", 9, "bold")).pack(anchor="w", pady=(2, 4))
+        self.chat = tk.Text(right, bg=NC_PANEL, fg=NC_WHITE, wrap=tk.WORD,
+                            relief=tk.FLAT, insertbackground=NC_YELLOW,
+                            font=("Consolas", 10), padx=10, pady=8, state=tk.DISABLED)
+        self.chat.pack(fill=tk.BOTH, expand=True)
+        for tag, col in (("author", NC_DIM), ("sculptor", NC_YELLOW),
+                         ("watson", NC_CYAN), ("colin", "#3cff8c"),
+                         ("dim", "#565b66"), ("system", NC_RED)):
+            self.chat.tag_configure(tag, foreground=col)
+
+        bottom = tk.Frame(self, bg=NC_BG)
+        bottom.pack(fill=tk.X, padx=10, pady=(2, 10))
+        prompt = tk.Label(bottom, text=">_", bg=NC_BG, fg=NC_YELLOW,
+                          font=("Consolas", 13, "bold"))
+        prompt.pack(side=tk.LEFT, padx=(0, 6))
+        self.cmd = tk.Entry(bottom, bg=NC_PANEL, fg=NC_WHITE, relief=tk.FLAT,
+                            insertbackground=NC_YELLOW, font=("Consolas", 12),
+                            highlightthickness=1, highlightbackground="#8a7410",
+                            highlightcolor=NC_YELLOW)
+        self.cmd.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=7)
+        self.cmd.bind("<Return>", self._transmit)
+        tk.Button(bottom, text="TRANSMIT ↵", command=self._transmit,
+                  bg="#3d3606", fg=NC_YELLOW, relief=tk.RAISED,
+                  bd=2, activebackground="#6b5e0a", activeforeground="#fff766",
+                  font=("Consolas", 11, "bold"), padx=16, pady=2
+                  ).pack(side=tk.RIGHT, padx=(8, 0))
+
+        self.view = ((1.0, 0.0), (0.0, 0.0))
+        self.hit = {}
+        self._grab = None
+        self._moved = False
+        self._start = (0, 0)
+        self._hr = (None, None)
+        self.renderer = None
+        self._vig = None
+
+        self.after(120, self._frame)
+        self._tick_status()
+        self._tick_hr()
+        self._rail_highlight()
+        self._mock_transcript()
+        WristInboxWatch(self).start()
+
+    # ---------- transcript ----------
+    def say(self, who, text, color="watson"):
+        self.chat.config(state=tk.NORMAL)
+        stamp = time.strftime("%H:%M")
+        self.chat.insert(tk.END, f"{who} · {stamp}\n", (color,))
+        self.chat.insert(tk.END, f"{text}\n\n", "dim" if color == "author" else color)
+        self.chat.see(tk.END)
+        self.chat.config(state=tk.DISABLED)
+
+    def _mock_transcript(self):
+        self.say("SYSTEM", "v9 TEST — organs live. Plain text goes to the "
+                           "active chair's mind. /help for the ritual set.", "system")
+
+    def on_wrist_message(self, sender, text):
+        color = "colin" if "COLIN" in sender.upper() else "watson"
+        self.say(sender, text, color)
+
+    # ---------- organs ----------
+    def _speak_to_active(self, text):
+        if self._llm_busy:
+            self.say("SYSTEM", "Core is still answering the last call — one "
+                               "spotlight at a time.", "system")
+            return
+        pid = self.council_active
+        persona = self.personas.get(pid, {"name": pid.upper(), "prompt": ""})
+        name = persona["name"]
+        # Brunner phage: PII never enters the LLM context (v7 outbound scrub).
+        raw_len = len(text)
+        text, phage_det = scrub_text(text)
+        if phage_det:
+            self.say("WATSON", format_audit_report(
+                "LLM_PAYLOAD", phage_det, raw_len, len(text)), "watson")
+        self.history[pid].append(("user", text))
+        messages = [{"role": "system", "content": persona["prompt"]}]
+        for role, content in self.history[pid]:
+            messages.append({"role": role, "content": content})
+        self._llm_busy = True
+        self.lbl_chair.config(text=f"◈ {name} THINKING…")
+        marker = self.say_return_marker(name)
+
+        # v7 Rung 4 streaming: hold the first 64 chars until an opener
+        # verdict is possible, then stream live onto the marker line.
+        # The canonical record + final render are scrubbed (sycophancy phage).
+        stream_buf = []
+        held = []
+        held_len = 0
+
+        def on_token(tok):
+            nonlocal held, held_len
+            if held is not None:
+                held.append(tok)
+                held_len += len(tok)
+                if held_len >= 64:
+                    prefix = "".join(held)
+                    held = None
+                    prefix, _ch = scrub_sycophancy_prefix(prefix)
+                    stream_buf.append(prefix)
+                    self.after(0, self._replace_marker, marker, name, prefix)
+                return
+            stream_buf.append(tok)
+            self.after(0, self._replace_marker, marker, name,
+                       "".join(stream_buf))
+
+        def done(reply):
+            self._llm_busy = False
+            self.lbl_chair.config(text=f"◈ {name}")
+            reply, _ch = scrub_sycophancy(reply)
+            self.history[pid].append(("assistant", reply))
+            self.after(0, self._replace_marker, marker, name, reply)
+
+        def fail(err):
+            self._llm_busy = False
+            self.lbl_chair.config(text=f"◈ {name}")
+            self.after(0, self._replace_marker, marker, name, err, True)
+
+        self.llama.ask(messages, done, fail, on_token=on_token)
+
+    def say_return_marker(self, name):
+        """Insert a 'thinking' line; returns its index for replacement."""
+        self.chat.config(state=tk.NORMAL)
+        self.chat.insert(tk.END, f"{name} · {time.strftime('%H:%M')}\n", ("watson",))
+        self.chat.insert(tk.END, "…\n\n", ("thinking",))
+        self.chat.see(tk.END)
+        self.chat.config(state=tk.DISABLED)
+        return int(self.chat.index("end-1c").split(".")[0]) - 2
+
+    def _replace_marker(self, marker, name, reply, is_err=False):
+        self.chat.config(state=tk.NORMAL)
+        try:
+            self.chat.delete(f"{marker}.0", f"{marker + 2}.0")
+        except tk.TclError:
+            pass
+        self.chat.insert(f"{marker}.0", f"{reply}\n\n",
+                         ("system" if is_err else "watson",))
+        self.chat.see(tk.END)
+        self.chat.config(state=tk.DISABLED)
+
+    def _dispatch_colin(self, txt):
+        receipts = []
+        try:
+            data = json.dumps({"text": txt, "sender": "SCULPTOR"}).encode("utf-8")
+            r = urllib.request.Request("http://127.0.0.1:8765/inbox/push",
+                                       data=data, headers={"Content-Type": "application/json"})
+            with urllib.request.urlopen(r, timeout=3) as resp:
+                body = resp.read().decode("utf-8", "replace")
+            receipts.append(f"bridge inbox: QUEUED ({body.strip()[:40]})"
+                            if resp.status == 200 else f"bridge inbox: HTTP {resp.status}")
+        except Exception as e:
+            receipts.append(f"bridge inbox: DOWN ({type(e).__name__})")
+        delivered = any("QUEUED" in r for r in receipts)
+        head = "[COLIN DISPATCH // RECEIPTS]" if delivered else "[COLIN DISPATCH // NO CHANNEL]"
+        self.say("WATSON", head + "\n" + "\n".join(f"• {r}" for r in receipts) +
+                 f"\n• Message: \"{txt[:80]}\"" +
+                 ("" if delivered else "\n• Nothing reached Colin. The rig will "
+                                      "not say 'delivered' when nothing did."),
+                 "watson")
+
+    def _kick(self, ms):
+        try:
+            res = subprocess.run(
+                f"adb -s {COLIN_ADB} shell am broadcast -a com.sprawl.colin.KICK --ei ms {ms}",
+                shell=True, capture_output=True, text=True, timeout=5)
+            out = (res.stdout or "").strip()
+            if res.returncode == 0 and "Broadcast completed" in out:
+                self.say("WATSON", f"[KICK RECEIPT] {ms}ms pulse via kiosk "
+                                   f"receiver. Verify on the wrist.", "watson")
+                return
+            res2 = subprocess.run(
+                f"adb -s {COLIN_ADB} shell cmd vibrator_manager synced oneshot {ms}",
+                shell=True, capture_output=True, text=True, timeout=4)
+            err2 = (res2.stderr or "").strip()
+            if res2.returncode == 0 and not err2:
+                self.say("WATSON", f"[KICK RECEIPT // FALLBACK] receiver path "
+                                   f"unavailable; direct LRA fired {ms}ms.", "watson")
+            else:
+                self.say("SYSTEM", f"[KICK FAILED] receiver: {out[:80]!r} · "
+                                   f"LRA: {err2[:80]!r}. Colin unreachable.", "system")
+        except Exception as e:
+            self.say("SYSTEM", f"[KICK FAILED] {e}", "system")
+
+    # ---------- render loop ----------
+    def _on_resize(self, _e):
+        w = max(320, min(self.disk.winfo_width(), self.disk.winfo_height()) - 20)
+        if self.renderer is None or self.renderer.size != w:
+            self.renderer = NeonDisk(w)
+            self._vig = self._build_vignette(w)
+
+    def _build_vignette(self, size):
+        vig = Image.new("L", (size, size), 0)
+        vd = ImageDraw.Draw(vig)
+        vd.ellipse((-size * 0.15, -size * 0.15, size * 1.15, size * 1.15), fill=90)
+        vig = vig.filter(ImageFilter.GaussianBlur(radius=size // 10))
+        vig = vig.point(lambda v: 90 + v)
+        alpha = vig.point(lambda v: 255 - v)
+        black = Image.new("RGBA", (size, size), (0, 0, 0, 255))
+        black.putalpha(alpha)
+        return ImageTk.PhotoImage(black)
+
+    def _frame(self):
+        t_start = time.perf_counter()
+        try:
+            if self.renderer is None:
+                self._on_resize(None)
+            size = self.renderer.size
+            img = self.renderer.render(self.view, self.council_active,
+                                       self._hr[0], self._hr[1],
+                                       time.time() - self.t0)
+            self._photo = ImageTk.PhotoImage(img)
+            self.disk.delete("all")
+            ox = (self.disk.winfo_width() - size) // 2
+            oy = (self.disk.winfo_height() - size) // 2
+            self.disk.create_image(ox, oy, image=self._photo, anchor="nw")
+            if self._vig is not None:
+                self.disk.create_image(ox, oy, image=self._vig, anchor="nw")
+            self._overlay(ox, oy, size)
+        except Exception:
+            import traceback
+            traceback.print_exc()
+        finally:
+            dt = (time.perf_counter() - t_start) * 1000
+            self._ft.append(dt)
+            if len(self._ft) > 50:
+                self._ft.pop(0)
+            self.after(self.FRAME_MS, self._frame)
+
+    def frame_ms_avg(self):
+        return sum(self._ft) / len(self._ft) if self._ft else 0.0
+
+    def _overlay(self, ox, oy, size):
+        c = self.disk
+        cx, cy = ox + size / 2, oy + size / 2
+        r = size / 2 - 8
+        self.hit.clear()
+        pulse = 0.5 + 0.5 * math.sin((time.time() - self.t0) * 2 * math.pi / 1.7)
+        m, L = 4, 26
+        for (bx, by, dx, dy) in ((ox + m, oy + m, 1, 1),
+                                 (ox + size - m, oy + m, -1, 1),
+                                 (ox + m, oy + size - m, 1, -1),
+                                 (ox + size - m, oy + size - m, -1, -1)):
+            c.create_line(bx, by, bx + dx * L, by, fill=NC_BLUE, width=2)
+            c.create_line(bx, by, bx, by + dy * L, fill=NC_BLUE, width=2)
+        c.create_text(ox + m + 6, oy + m + 16, anchor="w",
+                      text="MANIFOLD://POINCARE", fill=NC_GREEN_DIM,
+                      font=("Consolas", 8))
+        c.create_text(ox + size - m - 6, oy + size - m - 16, anchor="e",
+                      text="SECTOR GRID LIVE", fill=NC_GREEN_DIM,
+                      font=("Consolas", 8))
+
+        core = _pc_apply(self.view, (0.0, 0.0))
+        core = (cx + core[0] * r, cy + core[1] * r)
+        c.create_oval(core[0] - 5 - pulse * 2, core[1] - 5 - pulse * 2,
+                      core[0] + 5 + pulse * 2, core[1] + 5 + pulse * 2,
+                      fill=NC_GREEN, outline=NC_WHITE)
+        self.hit["core"] = core
+
+        sweep_ang = ((time.time() - self.t0) * 0.22) % (2 * math.pi)
+        for pid, label, u, rgb, status in COUNCIL:
+            z = _pc_apply(self.view, u)
+            if _pc_abs2(z) > 0.995:
+                continue
+            sx, sy = cx + z[0] * r, cy + z[1] * r
+            active = pid == self.council_active
+            quar = status == "QUARANTINED"
+            col = "#%02x%02x%02x" % rgb
+            bearing = math.atan2(-(sy - cy), sx - cx) % (2 * math.pi)
+            da = abs((bearing - sweep_ang + math.pi) % (2 * math.pi) - math.pi)
+            ping = da < 0.12
+            dot = 6 if active else 4
+            if active:
+                halo = 10 + pulse * 3
+                c.create_oval(sx - halo, sy - halo, sx + halo, sy + halo,
+                              outline=col, width=1)
+                c.create_text(sx, sy - 16, text=label, fill=NC_YELLOW,
+                              font=("Consolas", 9, "bold"))
+            elif quar:
+                c.create_oval(sx - 9, sy - 9, sx + 9, sy + 9,
+                              outline=NC_RED, dash=(2, 3))
+                c.create_text(sx, sy - 16, text=label, fill=NC_RED,
+                              font=("Consolas", 9))
+            else:
+                c.create_text(sx, sy - 16, text=label, fill=NC_WHITE,
+                              font=("Consolas", 9))
+            if ping and not active:
+                c.create_oval(sx - 11, sy - 11, sx + 11, sy + 11,
+                              outline=col, width=1)
+            c.create_oval(sx - dot, sy - dot, sx + dot, sy + dot,
+                          fill=col, outline=NC_WHITE if active else "")
+            self.hit[pid] = (sx, sy)
+
+        hr, age = self._hr
+        if hr is not None and (age is None or age < 600):
+            col_hr, tag = NC_RED, f"HR {hr:.0f}"
+        else:
+            col_hr, tag = "#22242e", "HR —"
+        c.create_text(ox + size - 12, oy + size / 2 + 34, text=tag,
+                      fill=col_hr, font=("Consolas", 12, "bold"), anchor="e")
+
+    # ---------- interaction ----------
+    def _press(self, e):
+        size = self.renderer.size if self.renderer else 640
+        ox = (self.disk.winfo_width() - size) // 2
+        oy = (self.disk.winfo_height() - size) // 2
+        r = size / 2 - 8
+        z = ((e.x - ox - size / 2) / r, (e.y - oy - size / 2) / r)
+        self._start = (e.x, e.y)
+        self._moved = False
+        self._grab = None
+        if _pc_abs2(z) < 0.999:
+            self._grab = _pc_apply(_pc_inverse(self.view), z)
+
+    def _motion(self, e):
+        if self._grab is None:
+            return
+        sx, sy = self._start
+        if not self._moved and (e.x - sx) ** 2 + (e.y - sy) ** 2 < 25:
+            return
+        size = self.renderer.size
+        ox = (self.disk.winfo_width() - size) // 2
+        oy = (self.disk.winfo_height() - size) // 2
+        r = size / 2 - 8
+        z = ((e.x - ox - size / 2) / r, (e.y - oy - size / 2) / r)
+        if _pc_abs2(z) >= 0.999:
+            return
+        self._moved = True
+        self.view = _pc_compose(_pc_translation((-z[0], -z[1])),
+                                _pc_translation(self._grab))
+
+    def _release(self, e):
+        grab = self._grab
+        self._grab = None
+        if grab is not None and not self._moved:
+            self._click(e)
+
+    def _click(self, e):
+        best, bd = None, 24 * 24
+        for pid, (sx, sy) in self.hit.items():
+            d = (e.x - sx) ** 2 + (e.y - sy) ** 2
+            if d <= bd:
+                best, bd = pid, d
+        if best is None:
+            return
+        if best == "core":
+            self.view = ((1.0, 0.0), (0.0, 0.0))
+            self.say("SYSTEM", "Manifold re-centered on the core.", "system")
+        else:
+            self._summon(best)
+
+    def _summon(self, pid):
+        u = next((u for p, _, u, _, _ in COUNCIL if p == pid), None)
+        if u is None:
+            return
+        self.council_active = pid
+        name = self.personas.get(pid, {}).get("name", pid.upper())
+        self.view = _pc_translation(u)
+        self._rail_highlight()
+        self.lbl_chair.config(text=f"◈ {name}")
+        self.say("SYSTEM", f"{name} holds the active chair. Speak and the core "
+                           f"answers in their voice.", "system")
+
+    def _rail_highlight(self):
+        for p, (row, name, stat) in self.rail_rows.items():
+            if p == self.council_active:
+                row.config(bg="#1c1a06")
+                name.config(bg="#1c1a06", fg=NC_YELLOW)
+                stat.config(bg="#1c1a06")
+            else:
+                quar = p == "antechamber"
+                row.config(bg="#0a0a10")
+                name.config(bg="#0a0a10", fg=NC_RED if quar else "#c8d6e5")
+                stat.config(bg="#0a0a10")
+
+    # ---------- status ----------
+    def _tick_status(self):
+        try:
+            self.lbl_clock.config(text=time.strftime("%H:%M"))
+            ok = bridge_status()
+            self.diode_bridge.config(text="● BRIDGE" if ok else "◌ BRIDGE",
+                                     fg=NC_GREEN if ok else NC_DIM)
+            res = subprocess.run(["adb", "-s", COLIN_ADB, "get-state"],
+                                 capture_output=True, text=True, timeout=2.5)
+            cok = res.stdout.strip() == "device"
+            self.diode_colin.config(text="● COLIN" if cok else "◌ COLIN",
+                                    fg=NC_GREEN if cok else NC_DIM)
+            batt = watch_battery()
+            self.lbl_batt.config(text=f"⚡ {batt}%" if batt is not None else "⚡ —")
+            favg = self.frame_ms_avg()
+            self.lbl_fps.config(text=f"{favg:.1f} ms/frame" if favg else "")
+        except Exception:
+            pass
+        self.after(5000, self._tick_status)
+
+    def _tick_hr(self):
+        self._hr = latest_hr()
+        self.after(15000, self._tick_hr)
+
+    # ---------- command line ----------
+    def _transmit(self, event=None):
+        raw = self.cmd.get().strip()
+        if not raw:
+            return
+        self.cmd.delete(0, tk.END)
+        low = raw.lower()
+
+        if low in ("/help", "help"):
+            self.say("SCULPTOR", raw, "sculptor")
+            self.say("WATSON", "Rituals: plain text = talk to active chair · "
+                               "/msg <text> = dispatch to Colin's wrist · "
+                               "/kick [ms] = haptic pulse · /status · /summon "
+                               "<seat> · /clear.", "watson")
+        elif low.startswith("/msg"):
+            self.say("SCULPTOR", raw, "sculptor")
+            txt = raw[4:].strip()
+            if txt:
+                # Brunner phage: the watch gets the scrubbed text, the
+                # transcript records exactly what was redacted.
+                clean, det = scrub_text(txt)
+                if det:
+                    self.say("WATSON", format_audit_report(
+                        "WRIST_OUTBOUND", det, len(txt), len(clean)), "watson")
+                self._dispatch_colin(clean)
+            else:
+                self.say("WATSON", "Usage: /msg <text to send to watch>", "watson")
+        elif low.startswith("/kick"):
+            self.say("SCULPTOR", raw, "sculptor")
+            parts = low.split()
+            ms = parts[1] if len(parts) > 1 and parts[1].isdigit() else "250"
+            self._kick(ms)
+        elif low == "/phage":
+            self.say("SCULPTOR", raw, "sculptor")
+            # Self-test: run synthetic bait through the phage. If fewer than
+            # 4 rule families fire, the scrub is broken and we say so — a
+            # gate that cannot fail is not a gate (EXOCORTEX anti-decoration).
+            bait = ("node %s:5555 mac AA:BB:CC:DD:EE:FF "
+                    "Testoviron 200 mg weekly ssid HomeNet gps 51.50740,0.12780"
+                    % _pinned_node())
+            clean, det = scrub_text(bait)
+            self.say("WATSON", format_audit_report(
+                "PHAGE_SELFTEST", det, len(bait), len(clean)), "watson")
+            if len(det) < 4:
+                self.say("WATSON", "[!] PHAGE SELFTEST FAILED — only %d rule "
+                                   "families fired. Outbound scrub is NOT "
+                                   "trustworthy until fixed." % len(det), "watson")
+            else:
+                self.say("WATSON", "PHAGE SELFTEST PASS — %d rule families "
+                                   "fired, scrub is armed." % len(det), "watson")
+        elif low == "/status":
+            self.say("SCULPTOR", raw, "sculptor")
+            hr, age = self._hr
+            batt = watch_battery()
+            hr_s = (f"{hr:.0f} bpm ({age:.0f}s old)"
+                    if hr is not None and age is not None and age < 600
+                    else "no pulse (off-wrist)")
+            self.say("WATSON", f"bridge {'HOT' if bridge_status() else 'COLD'} · "
+                               f"battery {batt if batt is not None else '—'}% · "
+                               f"pulse {hr_s} · chair {self.council_active} · "
+                               f"core {'BUSY' if self._llm_busy else 'IDLE'} · "
+                               f"{self.frame_ms_avg():.1f} ms/frame", "watson")
+        elif low.startswith("/summon"):
+            self.say("SCULPTOR", raw, "sculptor")
+            pid = low.split()[1] if len(low.split()) > 1 else ""
+            match = next((p for p, lb, _, _, _ in COUNCIL
+                          if p == pid or lb.lower() == pid), None)
+            if match:
+                self._summon(match)
+            else:
+                self.say("WATSON", "Seats: " + ", ".join(
+                    p for p, _, _, _, _ in COUNCIL), "watson")
+        elif low == "/clear":
+            self.chat.config(state=tk.NORMAL)
+            self.chat.delete("1.0", tk.END)
+            self.chat.config(state=tk.DISABLED)
+        else:
+            self.say("SCULPTOR", raw, "sculptor")
+            self._speak_to_active(raw)
+
+
+if __name__ == "__main__":
+    Bridge().mainloop()

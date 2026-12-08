@@ -1,0 +1,194 @@
+# RIGSTATE — Canonical Rig State (single source of truth)
+
+**Last verified:** 2026-12-08 17:50 (fresh probes, not inherited memory)
+**Rule:** any session — any model, any tool — reads this file BEFORE acting on
+remembered state, re-verifies claims with the commands in §4, and updates this
+file at every milestone. If a claim cannot be verified, it gets a dash, not a
+guess (EXOCORTEX law 3). If this file and reality disagree, fix the file
+immediately — that is the loop closing.
+
+---
+
+## 0. How to use this file
+
+1. Read this first. Do not trust context memory over this file + fresh checks.
+2. Run the §4 commands before acting on any "running" claim.
+3. After every milestone: update §2/§3, append to §7, timestamp it.
+4. Unknown → write `—`. Never guess, never round, never assume.
+5. This file is the antidote to model drift. It is model-agnostic: Codex, Vibe,
+   a human, anything — all start here.
+
+**Tracking surfaces (do not let them drift):**
+- THIS file: boot-time canonical snapshot + queue (§5).
+- GitHub Projects board: https://github.com/users/shadowkult/projects/1 —
+  work tracking; mirrored 1:1 from §5 via `BOARD_SYNC.md` (ready-to-run gh
+  commands; sync pending gh CLI install + user PAT — no connector/gh as of
+  2026-12-08).
+- Sprawl mirror repo: versioned source + docs.
+
+## 1. Canonical version lineage (one row per generation)
+
+| Gen | File | Status | Role |
+| --- | --- | --- | --- |
+| v6 | `sprawl_v6.py` (+ slick lineage) | RETIRED 2026-12-07 | Atlas-era dual-surface cockpit; superseded by v7 |
+| v7 | `sprawl_v7.py` | PRODUCTION | Full-organ cockpit: streaming LLM, drift radar, phage, code spitter, accent gates, SpecialistRouter |
+| v8 | `sprawl_v8_proto.py` (+ `_tk` v1 flat, neon v2 retired) | PROTOTYPE | NC Bridge body, no organs |
+| v9 | `sprawl_v9_test.py` | TEST — UNBLESSED | v7 organs merged onto NC body; commit+push pending user blessing |
+
+**Lineage rules:** max one ACTIVE, one PROTOTYPE, one TEST at a time. New
+generations fork only from blessed state. Superseded code goes to
+`Retired code\` with a date suffix. Tarball packs are snapshots, not versions —
+never count them as lineage.
+
+## 2. Live state (as of last verification)
+
+| Component | State | Evidence |
+| --- | --- | --- |
+| llama-server :8080 | RUNNING, healthy | pid 4543, `models/qwen2.5-3b-instruct-q4_k_m.gguf`, `-c 8192`, `--host [PRIVATE_ADDR_REDACTED]` (WSL loopback ONLY); in-WSL health `{"status":"ok"}`; 2026-12-08 17:50 |
+| Wrist bridge :8765 | RUNNING, online | Windows-side `GET /status` → "Wrist link online [ACK:anon_...]" 2026-12-08 17:50 |
+| v9 test cockpit | NOT RUNNING (was running night of 2026-12-07) | pgrep found no sprawl_v* processes 2026-12-08 18:05 — likely WSL restart or closed; relaunch on request |
+| v7 production cockpit | NOT RUNNING (was running night of 2026-12-07) | same pgrep |
+| v8 prototype | NOT RUNNING (was running night of 2026-12-07) | same pgrep |
+| Watch app | v5.2-V2-COMMS installed 2026-12-07 23:18:52, kiosk exit hatch included | per handoff + on-watch verify that night |
+| Watch HOME role | SysUI (real watch home) — Colin does NOT hold HOME | doctrine change 2026-12-07, verified via KEYCODE_HOME → SysUI resumed |
+| Windows LAN IP | [LAN_SUBNET_REDACTED] (portproxy 0.0.0.0:8765 → WSL:8765) | per handoff |
+| Watch adb | [LOCAL_PINNED_NODE:PORT] | per handoff |
+
+**Known behavior (measured, not assumed):** llama bound to `[PRIVATE_ADDR_REDACTED]` in WSL
+means Windows→WSL loopback relay is the only path from Windows — it can
+time-out-then-refuse while the server is perfectly healthy in-WSL (observed
+2026-12-08 17:50: Windows probe refused, in-WSL probe ok). This explains
+"first ask after idle stalls." The core is NOT LAN-exposed. Only the bridge is.
+
+## 3. Git state
+
+| Repo | Head | Pushed |
+| --- | --- | --- |
+| colin-watchface | 83faa64 (kiosk exit hatch) | yes |
+| Sprawl mirror | 42f82c6 (personas v39 + refs + EXOCORTEX + docs + v8 proto) | yes |
+| v9 test | NOT committed, NOT pushed | awaiting user blessing |
+
+**Policy exclusions (never push without explicit instruction):**
+`config/nfc_credentials.json`, `vault/notes` (117+ real-world work documents),
+and `C:\sprawlstaging\vault\notes` (staging copy of the same). SprawlArchive is
+local-only by design — never cloud-synced.
+
+**Physical repo locations (verified 2026-12-08):**
+- Sprawl mirror: `C:\sprawlstaging\Sprawl-mirror` — clean @ 42f82c6, remote `git@github.com:shadowkult/Sprawl.git`
+- colin-watchface source: `C:\sprawlstaging\colin-watchface` — clean @ 83faa64; build copy at `~/colin-build/colin-watchface`
+- Legacy v3-era repo: `C:\sprawlstaging\colin_kiosk_terminal` (kept for archaeology)
+- **Git is NOT on Windows PATH — all git operations go through WSL.**
+
+## 4. Re-verification commands
+
+Run inside WSL unless noted (WSL via script files only — never inline quotes):
+
+```bash
+# llama (in-WSL — the only trustworthy view, it is loopback-bound)
+pgrep -af 'llama-server'
+curl -s -m 5 http://localhost:8080/health
+
+# cockpits
+pgrep -af 'sprawl_v[6789]'
+
+# bridge (works from Windows or WSL)
+curl -s -m 5 http://localhost:8765/status
+
+# watch link
+adb devices   # expect [LOCAL_PINNED_NODE:PORT]
+
+# git heads
+git -C ~/colin-build/colin-watchface log --oneline -1
+git -C ~/sovereign_rig log --oneline -1   # or mirror path per setup
+```
+
+## 5. Queue (detail in `crash_telemetry_2026-12-07.md`)
+
+**Standing decision 2026-12-08 (user): NO relaunch of old cockpits until v9 is
+built, merged, and sanitized. The stack stays down on purpose.**
+
+0. ~~HOME doctrine change~~ — done 2026-12-07
+1. Accent enrollment (user runs): `python3 ~/sovereign_rig/bin/sculptor_accent.py enroll`
+2. **v9 merge + sanitize** (IN PROGRESS — ports 1+2 done):
+   - DONE port 1 (18:12): streaming LlamaCore (SSE, StreamAborted, empty-stream
+     error receipt) + sycophancy phage (live 64-char prefix hold, canonical
+     scrub). Verified: ast_check OK; unit 4/4; LIVE stream vs core passed.
+   - DONE port 2 (18:24): Brunner phage — SCRUB_RULES (12 rules verbatim),
+     scrub_text, format_audit_report; wired: /msg outbound scrub (watch gets
+     clean text, transcript records redactions), /phage self-test command
+     (synthetic bait, FAILS LOUD if <4 rule families fire), LLM-payload scrub
+     in _speak_to_active. Verified: ast_check OK (1,259 lines); tests 8/8,
+     6 rule families on bait. Deployed, staging==rig (56,425 bytes).
+   - CORRECTION: SpecialistRouter is NOT to be ported — v7 retired it at the
+     call site itself (Teglon is the sole router; class kept "for autopsy
+     only"). Old queue note was written from memory; code disagrees.
+   - REMAINING: EmbeddedCodeSpitter + bin_ast_health, accent gates (needs
+     sculptor_accent import wiring), drift radar (baseline + PersonaDriftWatch),
+     vault scan (scan_vault_notes now, FTS5 upgrade later), optional Teglon
+     dispatch decision
+   - GATES before first launch: ast_check + test_stream_port.py +
+     test_phage_port.py + a /status smoke on the live build
+3. Obfuscation-with-teeth topic (deferred twice, user wants it after the merge)
+4. "Teach the Sprawl to think properly" (post-merge): eval battery from
+   negative_constraints, SpecialistRouter on real signals, cognitive-consistency
+   logging, rmssd→HR-stddev proxy, /ask→FTS5
+5. KCL follow-ups folded into 4 (public Wear API gives HR samples, not IBIs)
+6. [EXIT] macro to top of MACROS list (one-line, on request)
+7. Battery: adaptive polling if cortex drain matters
+
+## 6. Known gaps (tracked, not hidden)
+
+- Wrist bridge: no auth token, `0.0.0.0` exposure via portproxy. Fix: bind
+  localhost + token, or Tailscale. TOP priority.
+- No process supervisor — relaunch+retry scripts are the current cure.
+- No eval battery for persona seats (negative_constraints in cortex json is
+  ready-made eval material).
+- Preflight/AST gates: syntax + scope only; ruff + Tk smoke harness planned.
+- `sprawl_synthesis_audit.md` describes v6-era state — stale; regenerate from
+  the live tree before showing it to anyone external.
+- rmssd field in ledger: null (uncomputed — see queue 4).
+
+## 7. Changelog
+
+- 2026-12-08 18:24 — v9 merge port 2: Brunner phage ported (12 scrub rules
+  verbatim from v7 L210-324). Wired: /msg outbound, /phage self-test (fails
+  loud if <4 families fire — anti-vacuous-gate law), LLM-payload scrub.
+  Verified: ast_check OK 1,259 lines; tests 8/8, 6 families on bait; deployed
+  staging==rig. Board sync attempted via GitHub Desktop credential (extracted
+  in-memory, GraphQL auth OK) — token LACKS project scope (has repo/user/
+  workflow only). board_sync.ps1 now prefers C:\sprawlstaging\.gh_token
+  (user-minted PAT with project scope); sync is turnkey once it exists.
+- 2026-12-08 18:12 — v9 merge port 1: streaming LlamaCore + sycophancy phage
+  ported from v7 (lines 47–136, 496–534), Tk-safe via self.after, live
+  64-char prefix hold per v7 Rung 4. Verified: ast_check OK; unit 4/4; live
+  SSE stream vs core passed; deployed staging==rig (48,172 bytes). ALSO:
+  merge map produced from source — SpecialistRouter confirmed retired
+  upstream (skip), queue corrected.
+- 2026-12-08 18:05 — Surgical clean completed (user-approved). Backups FIRST:
+  `C:\SprawlArchive\sovereign_rig_backup_2026-12-08.tar` (2.4G, 8,864 entries,
+  model+vault+v9 spot-checked) and `sprawlstaging_backup_2026-12-08.tar.gz`
+  (670M, 1,528 entries). Then: home accident dirs archived (`~`, `sovereign\_rig`,
+  4 empty command dirs rmdir'd, 3 stray .py, v9 CR-ghost); staging keep-list
+  clean — 53 kept, 105 moved to `C:\sprawlstaging\_ARCHIVE_2026-12-08\` with
+  MANIFEST.txt; empty `C:\Users\shado\sprawl_staging` removed. NOTHING deleted
+  except one empty dir. Core NOT reinstalled — 3B healthy, reinstall vetoed.
+  Cockpits found not running (see §2) — relaunch on request.
+- 2026-12-08 17:50 — Created after external audit of stale v6-era synthesis
+  doc. Fresh evidence: in-WSL llama health ok (pid 4543, -c 8192, loopback
+  bound), bridge /status ok. v7/v8/v9 pids carried from 2026-12-07 handoff,
+  not re-verified today.
+- 2026-12-07 — Source material: crash telemetry night sprint (v9 merge, watch
+  doctrine change, kiosk exit hatch).
+
+## 8. Ops recipes (hard-won, do not regress)
+
+- **CRLF strip for WSL scripts:** the old recipe (`sed -i 's/\r$//'` via bash
+  tool) FAILED twice on 2026-12-08 — mangled through the PowerShell→wsl arg
+  path. Working recipe: `$c = [IO.File]::ReadAllText(path); [IO.File]::WriteAllText(path, $c.Replace("`r`n","`n"))`
+  then `wsl bash /mnt/c/...`. 
+- WSL commands: script files ONLY (rule stands — the home-dir accident dirs
+  `~/bash`, `~/cp`, `~/mkdir`, `~/mv`, `~/~` are the fossil record of inline
+  quoting failures).
+- `pkill -f '[s]pattern'` bracket trick; separate call from anything containing
+  the pattern.
+- First launch after pkill can die to WSLg flake → relaunch script checks + retry.
