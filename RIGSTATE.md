@@ -205,6 +205,11 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 19:05 — rig_map.py: the diagram's bin_ast_health script count
+  now COMPUTES from disk (was hand-written "80", stale at 81). Test
+  asserts the diagram count == live census, so the diagram cannot go
+  stale by hand-editing. Doctrine per Sculptor: no easy corrections that
+  rewrite the past — read the machine.
 - 2026-12-08 18:55 — RIG MAP shipped: bin/rig_map.py (455 lines, stdlib
   only — works when everything else is dead). The rig's self-census:
   AST-classified census of bin/*.py (DAEMON/TOOL/VERIFY/LINEAGE, LIVE =
