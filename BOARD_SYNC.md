@@ -72,6 +72,12 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   what the rig sees. Candidate renderer: the Teglon-like visual (loose
   math is fine — a thought-weave is not geometry). Post-v9, after the
   eval battery.
+  BODILY DIMENSION (Sculptor, 2026-12-08): gaps can be external
+  interruption / drink / pondering / ADHD brainfart — the rig sees the gap
+  + somatic state (HR, ledger freshness) but ONLY the Sculptor can label
+  the cause. Pattern = rig proposes correlation from surface, Sculptor
+  tags cause in one word, library builds from Sculptor labels, never
+  guessed. Goal: recognize patterns visually AND bodily, and learn.
 - [THINK] eval battery: golden prompts per seat; banned-phrase asserts from
   negative_constraints; latency SLO; this is the judge for all later changes
 - [THINK] Teglon-like VISUAL (Sculptor, 2026-12-08): a working council-map
