@@ -72,6 +72,20 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   vault scan, ledger tail. stdlib-only, works when everything else is dead.
 
 ### TODO — think track (post-merge)
+- [CANON] CODEX DISTILLATE (Sculptor, 2026-12-08): regenerate the council
+  personas as a distillate of actual exchanges (Vibe sessions, other
+  agents, iterations) — "canonical truth, allowed to change as we
+  exchange." ZERO CODE NEEDED: the codex is data; v9 reads
+  config/sprawl_council_personas.md at load. Process: gather sources
+  (RIGSTATE changelog, EXOCORTEX.md, this session; other agents'
+  transcripts must be provided by Sculptor) → distill with per-trait
+  provenance (unverifiable traits marked LEGEND, not canon — the other
+  model's sessions contain hallucinations; no laundering) → Sculptor
+  blesses the draft (I draft, Sculptor signs) → dated backup of old codex
+  → install → relaunch → drift spike → /drift accept re-baselines the
+  radar on the NEW canon. Loop: amendments after notable sessions;
+  eval-battery golden prompts update at each re-baseline. Parser contract
+  to preserve: seat-map headers + Universal Governance Invariants block.
 - [THINK] Sculptor THOUGHT-MAP (offered 2026-12-08, pre-first-launch): map
   how the Sculptor jumps between threads, to gauge state and find more
   efficient thinking patterns. Source material = recorded surfaces ONLY
