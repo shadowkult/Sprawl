@@ -222,6 +222,29 @@ built, merged, and sanitized. The stack stays down on purpose.**
 
 ## 7. Changelog
 
+- 2026-12-08 19:28 — LIVE-FIRE FIXES (first v9 session, Sculptor at the
+  glass): (1) seat fabricated "108 bpm" — real ledger said 63-67 sampled
+  seconds earlier; v9's GROUND TRUTH block carried NO biometrics, so the
+  3B invented a number, then repeated it inside the refusal form. FIX:
+  get_ground_truth_block now carries last_recorded_hr WITH sample age +
+  watch_battery, plus doctrine: report the wire with age, never argue
+  with the Sculptor's body. (2) seat claimed "Haptic coupling
+  acknowledged" — pure action fabrication. FIX: GIBSONIAN_INVARIANT
+  gained clause 6 ACTION BOUNDARY (no hands; doors only; name the door).
+  (3) "[DRIFT RESOLVED]" banner at boot — watch's first cycle flipped
+  None→False and spoke. FIX: first measurement syncs silently; only
+  subsequent state changes speak. (4) LEDGER CORRECTION: the Poincaré
+  disk IS in v9 (MANIFOLD://POINCARE renders live) — port 6's
+  load_lattice_truth rationale was factually wrong; corrected in code:
+  the disk draws from the EDGES constant, not the lattice, so the skip
+  stands but for the right reason. Probes: only bin/wrist_link_ledger
+  exists (priority-order staleness theory eliminated); latest_hr() read
+  hr=63 age 0.3 min. OPEN DECISION (Sculptor): operator-correction
+  channel — when the Sculptor's bodily self-report contradicts the
+  record, seats currently cannot accept the correction. Candidate:
+  /correct <text> appends to vault/notes/sculptor_corrections.md and
+  enters RAG through the existing door. All final gates re-run PASS
+  (v9 1,759 lines); deployed staging==rig (79,929 bytes).
 - 2026-12-08 19:15 — MERGE CLOSED. Teglon dispatch documented v7-only
   (router class = v7's dual-router persona bleed history; the think-track
   eval battery judges whether dispatch earns its way in; logged in the v9

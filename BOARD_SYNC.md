@@ -55,6 +55,15 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   pass, staging==rig. Merge organs complete.
 
 ### TODO — merge track (order matters)
+- [RIG] OPEN DECISION — operator-correction channel: when the Sculptor's
+  self-report contradicts the record (live fire: body said 71, seat said
+  fabricated 108), seats cannot accept the correction (vault-locked).
+  Candidate: /correct <text> → appends vault/notes/sculptor_corrections.md
+  → enters RAG through the existing door. Awaiting Sculptor's call.
+- [RIG] LIVE-FIRE FIXES DEPLOYED 19:28 — biometrics in GROUND TRUTH (HR
+  with sample age + battery), invariant clause 6 ACTION BOUNDARY (no
+  hands; doors only), drift-watch first cycle syncs silently (boot
+  artifact dead), disk rationale corrected. Relaunch picks them up.
 - [MERGE] DECIDED — Teglon dispatch documented v7-only (router class =
   v7's dual-router bleed history; eval battery judges before it enters
   the merged build). Logged in v9 header docstring + RIGSTATE queue 2.

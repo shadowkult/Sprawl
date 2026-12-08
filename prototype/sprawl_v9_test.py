@@ -644,11 +644,21 @@ class PersonaDriftWatch(threading.Thread):
         self._halt = threading.Event()
 
     def run(self):
+        # LIVE-FIRE FIX 2026-12-08: the first cycle used to speak —
+        # last_alert=None vs first report False flipped the state and
+        # printed "[DRIFT RESOLVED]" at boot with nothing ever drifted.
+        # First measurement now syncs silently; only SUBSEQUENT changes
+        # speak.
+        first = True
         while not self._halt.is_set():
             if self._halt.wait(self.INTERVAL):
                 return
             try:
                 rep = persona_drift_report()
+                if first:
+                    self.last_alert = rep["alert"]
+                    first = False
+                    continue
                 if rep["alert"] != self.last_alert:
                     self.last_alert = rep["alert"]
                     self.app.after(0, self.app._on_drift_alert, rep)
@@ -666,8 +676,10 @@ class PersonaDriftWatch(threading.Thread):
 # vault_rag + ground truth. v9 adaptation for testability: vault + lattice
 # paths are module constants (patchable) instead of inline expanduser calls.
 # FTS5 upgrade later — the >=2-word-overlap scan is the v7-parity baseline.
-# load_lattice_truth NOT ported: its only consumer is the v7 Poincaré disk
-# rendering, which is not in v9 (orphan code otherwise).
+# load_lattice_truth NOT ported — CORRECTED rationale 2026-12-08 19:25:
+# the Poincaré disk IS in v9 (MANIFOLD://POINCARE renders live), but it
+# draws from the EDGES code constant, not the lattice — so load_lattice_truth
+# is still unused here. Revisit when the disk consumes lattice state.
 VAULT_NOTES_DIR = Path(os.path.expanduser("~/sovereign_rig/vault/notes"))
 LATTICE_CACHE_PATH = Path(os.path.expanduser("~/.sprawl/synaptic_lattice.json"))
 
@@ -682,6 +694,16 @@ CRITICAL SOVEREIGN INVARIANTS:
    Every fact you state must come from your injected context (vault notes, GROUND TRUTH block, telemetry).
    If the grounded record is absent or insufficient, state plainly: 'No grounded record of that.'
    Terseness is always preferable to invention. A Librarian who does not know says so.
+   Biometrics: report the record WITH its sample age. Never argue with the
+   Sculptor's bodily self-report — the record is what the wire saw, not
+   what the body feels.
+6. ACTION BOUNDARY (live-fire 2026-12-08: the seat claimed "haptic
+   coupling acknowledged" — it did not, and cannot):
+   You have no hands. You cannot connect, couple, push, tap, ping, or
+   execute ANYTHING. Actions happen ONLY through the deterministic doors
+   (/kick /msg /vault /drift /ast /accent). NEVER claim an action was
+   performed, acknowledged, or queued. If asked to act, name the door:
+   'That is a door, not a voice — /kick is the haptic door.'
 """
 
 
@@ -712,11 +734,27 @@ def scan_vault_notes(query_text):
 def get_ground_truth_block():
     """Rung 4: deterministic ground-truth injection. The model is given the
     real numbers so it never has an excuse to fabricate one. Best-effort
-    reads only; a missing source is reported as absent, never guessed."""
+    reads only; a missing source is reported as absent, never guessed.
+    LIVE-FIRE FIX 2026-12-08 19:25: biometrics added — the seat invented
+    "108 bpm" (real ledger: 63-67) because the block carried no HR. The
+    record now rides with its sample age; the seat reports the wire, with
+    age, and never argues with the Sculptor's body."""
     lines = []
     n_notes = (len(list(VAULT_NOTES_DIR.glob("*.md")))
                if VAULT_NOTES_DIR.exists() else 0)
     lines.append("vault_notes_count: %d" % n_notes)
+    hr, hr_age = latest_hr()
+    if hr is not None and hr_age is not None and hr_age < 600:
+        lines.append("last_recorded_hr: %.0f bpm (sampled %.0f min ago)"
+                     % (hr, hr_age / 60.0))
+    else:
+        lines.append("last_recorded_hr: ABSENT OR STALE (do not state a "
+                     "current pulse — say the wire has no fresh sample)")
+    batt = watch_battery()
+    if batt is not None:
+        lines.append("watch_battery: %d%%" % batt)
+    else:
+        lines.append("watch_battery: ABSENT (do not speculate)")
 
     if LATTICE_CACHE_PATH.exists():
         try:

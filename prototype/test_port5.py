@@ -102,7 +102,8 @@ rep = v9.persona_drift_report()
 assert rep["worst"] == 0.0 and rep["alert"] is False
 print("accept:    re-baseline returns council to 0%% by definition")
 
-# 8. WATCH DOCTRINE: speaks ONLY when the alert STATE changes
+# 8. WATCH DOCTRINE (post live-fire fix): first measurement syncs
+#    SILENTLY (no boot artifact), only SUBSEQUENT state changes speak
 events = []
 
 
@@ -117,11 +118,13 @@ class StubApp:
 real_report = v9.persona_drift_report
 seq = [
     {"seats": {"lib": {"drift": 50.0}}, "extra_seats": [], "worst": 50.0,
-     "alert": True, "threshold": 10.0},
+     "alert": True, "threshold": 10.0},   # first: sync silently
     {"seats": {"lib": {"drift": 55.0}}, "extra_seats": [], "worst": 55.0,
-     "alert": True, "threshold": 10.0},
+     "alert": True, "threshold": 10.0},   # steady: silence
     {"seats": {"lib": {"drift": 0.0}}, "extra_seats": [], "worst": 0.0,
-     "alert": False, "threshold": 10.0},
+     "alert": False, "threshold": 10.0},  # change: speaks
+    {"seats": {"lib": {"drift": 40.0}}, "extra_seats": [], "worst": 40.0,
+     "alert": True, "threshold": 10.0},   # change back: speaks
 ]
 it = iter(seq)
 v9.persona_drift_report = lambda threshold=10.0: next(it)
@@ -135,8 +138,8 @@ while len(events) < 2 and time.time() < deadline:
 watch.stop()
 watch.join(timeout=2)
 v9.persona_drift_report = real_report
-assert events == [True, False], events  # fire, stay silent, fire on resolve
+assert events == [False, True], events  # no boot artifact; changes only
 assert not watch.is_alive() and watch.daemon
-print("watch:     True,True,False -> spoke twice (state changes only)")
+print("watch:     True,True,False,True -> spoke twice (first sync silent)")
 
 print("PORT 5: ALL GATES PASS")

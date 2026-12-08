@@ -86,6 +86,18 @@ assert "lattice_nodes: 3" in block and "lattice_edges: 4" in block
 assert "SECRET_NODE_NAME_XYZ" not in block and "domain" not in block
 print("truth:     counts only — payload strings never enter the block")
 
+# 6b. BIOMETRICS (live-fire fix 19:25): HR + battery ride in the block,
+#     with sample age — the seat can answer from the wire, never invent
+block = v9.get_ground_truth_block()
+hr_lines = [l for l in block.splitlines() if l.startswith("last_recorded_hr")]
+assert len(hr_lines) == 1, hr_lines
+assert ("sampled" in hr_lines[0]) or ("ABSENT OR STALE" in hr_lines[0]), hr_lines
+batt_lines = [l for l in block.splitlines() if l.startswith("watch_battery")]
+assert len(batt_lines) == 1, batt_lines
+assert "ACTION BOUNDARY" in v9.GIBSONIAN_INVARIANT
+assert "You have no hands" in v9.GIBSONIAN_INVARIANT
+print("bio:       HR carries sample age; action-boundary invariant armed")
+
 # 7. UNREADABLE LATTICE: absence is stated, not speculated
 lat.write_text("{broken json", encoding="utf-8")
 block = v9.get_ground_truth_block()
