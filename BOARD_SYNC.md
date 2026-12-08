@@ -63,6 +63,15 @@ BOTH at every milestone (same discipline as RIGSTATE §0).
   vault scan, ledger tail. stdlib-only, works when everything else is dead.
 
 ### TODO — think track (post-merge)
+- [THINK] Sculptor THOUGHT-MAP (offered 2026-12-08, pre-first-launch): map
+  how the Sculptor jumps between threads, to gauge state and find more
+  efficient thinking patterns. Source material = recorded surfaces ONLY
+  (cockpit transcript inputs + timestamps, command rhythms, seat switches,
+  /msg topics, session logs). HONEST LIMIT: it maps the recorded surface,
+  not the mind — silence is unrecorded thinking, and the map biases toward
+  what the rig sees. Candidate renderer: the Teglon-like visual (loose
+  math is fine — a thought-weave is not geometry). Post-v9, after the
+  eval battery.
 - [THINK] eval battery: golden prompts per seat; banned-phrase asserts from
   negative_constraints; latency SLO; this is the judge for all later changes
 - [THINK] Teglon-like VISUAL (Sculptor, 2026-12-08): a working council-map

@@ -199,7 +199,11 @@ built, merged, and sanitized. The stack stays down on purpose.**
 3. Obfuscation-with-teeth topic (deferred twice, user wants it after the merge)
 4. "Teach the Sprawl to think properly" (post-merge): eval battery from
    negative_constraints, SpecialistRouter on real signals, cognitive-consistency
-   logging, rmssd→HR-stddev proxy, /ask→FTS5
+   logging, rmssd→HR-stddev proxy, /ask→FTS5. NEW 2026-12-08 (Sculptor
+   request): Sculptor THOUGHT-MAP — jump-pattern mapping from recorded
+   surfaces only (transcript, command rhythms, seat switches); honest limit
+   documented in BOARD_SYNC think track (surface, not mind; see Teglon-like
+   visual as candidate renderer).
 5. KCL follow-ups folded into 4 (public Wear API gives HR samples, not IBIs)
 6. [EXIT] macro to top of MACROS list (one-line, on request)
 7. Battery: adaptive polling if cortex drain matters
