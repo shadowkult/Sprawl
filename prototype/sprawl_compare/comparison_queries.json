@@ -1,0 +1,22 @@
+[
+  {"id": 1,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 1 - typical question you ask the rig every day"},
+  {"id": 2,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 2"},
+  {"id": 3,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 3"},
+  {"id": 4,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 4"},
+  {"id": 5,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 5"},
+  {"id": 6,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 6"},
+  {"id": 7,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 7"},
+  {"id": 8,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 8"},
+  {"id": 9,  "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 9"},
+  {"id": 10, "task": "direct", "prompt": "PLACEHOLDER: daily Q&A 10"},
+  {"id": 11, "task": "fts5", "prompt": "PLACEHOLDER: vault-grounded 1 - question whose answer lives in a specific note (part number / INS code / procedure)"},
+  {"id": 12, "task": "fts5", "prompt": "PLACEHOLDER: vault-grounded 2"},
+  {"id": 13, "task": "fts5", "prompt": "PLACEHOLDER: vault-grounded 3"},
+  {"id": 14, "task": "fts5", "prompt": "PLACEHOLDER: vault-grounded 4"},
+  {"id": 15, "task": "json", "schema": "router",     "max_tokens": 120, "prompt": "PLACEHOLDER: triage prompt for the router (should classify as direct or verify_dag)"},
+  {"id": 16, "task": "json", "schema": "jack",       "max_tokens": 220, "prompt": "PLACEHOLDER: hardware/cleanroom audit target for Jack schema"},
+  {"id": 17, "task": "json", "schema": "wintermute", "max_tokens": 180, "prompt": "PLACEHOLDER: de-risking target for Wintermute schema"},
+  {"id": 18, "task": "long", "max_tokens": 350, "prompt": "PLACEHOLDER: long-context 1 - paste a ~3-4K token document excerpt and ask a question answerable only mid-document"},
+  {"id": 19, "task": "long", "max_tokens": 350, "prompt": "PLACEHOLDER: long-context 2 - same idea, different document"},
+  {"id": 20, "task": "verify", "max_tokens": 350, "prompt": "PLACEHOLDER: full audit target for the Supervisor -> Jack -> Wintermute -> synthesis chain"}
+]
