@@ -3,6 +3,14 @@
 Scope: the Omen rig side (Linux) or Windows daily side. Loopback-only serving,
 token-auth at the bridge layer, nothing enters `config/bridge_allowlist.json`.
 
+## 0. Pre-flight gate (mandatory — run before ANY serve attempt)
+Fail loudly if the artifact is missing or empty; never serve on an unverified file:
+```fish
+test -s ~/models/qwen3.5-9b-q4_k_m.gguf && test (stat -c%s ~/models/qwen3.5-9b-q4_k_m.gguf) -gt 1000000000 || begin; echo "GGUF missing/empty — abort"; exit 1; end
+sha256sum ~/models/*.gguf   # must NOT be e3b0c442... (empty-file hash); record real hashes in the run header
+```
+Lesson logged 2026-12-25: two failed serve attempts happened because the model file was 0 bytes; the empty-hash check was only run after the errors. Verify the artifact BEFORE the command, not after.
+
 ## 1. Verify and place the model
 - Check the GGUF sha256 against the download record; save it under `models/` (gitignored).
 - Record: GGUF sha256, file size, download source. This goes in every run's header (pre-reg PR #86).
