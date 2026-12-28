@@ -1,0 +1,8 @@
+{
+  "name": "markovchat_digest",
+  "sha": "pinned-at-ratification",
+  "schedule": "weekly",
+  "borderline": false,
+  "read_only": true,
+  "steps": ["python3 prototype/sprawl_delegate/tools/markovchat_digest.py"]
+}
