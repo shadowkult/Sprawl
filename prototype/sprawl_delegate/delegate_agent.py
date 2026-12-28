@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""nodeB-delegate — pre-trial local agent for the Omen (Sprawl "Dixie" pre-trial).
+"""Flatline (nodeB-delegate) — pre-trial local agent for the Omen (Sprawl "Dixie" pre-trial).
 
 Loop: task intake (jobs/ or direct message) -> local model with GBNF-constrained
 tool-call JSON -> allowlist enforcement -> execute -> append-only ledger receipt.

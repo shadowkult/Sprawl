@@ -1,7 +1,6 @@
-# nodeB-delegate (pre-trial of the Sprawl Dixie)
+# Flatline (nodeB-delegate) — pre-trial of the Sprawl Dixie
 
-Local agent for the Omen, node B rig side. Neutral designator until the 5-turn
-naming rule resolves (ask Sculptor; if undecided, defer until the agent proposes).
+Local agent for the Omen, node B rig side. Named **Flatline** by Sculptor on 2026-12-25 (5-turn rule resolved by operator vote).
 
 ## Run
 - Linux rig side or Windows daily side (Python stdlib only): `python3 prototype/sprawl_delegate/delegate_agent.py`
