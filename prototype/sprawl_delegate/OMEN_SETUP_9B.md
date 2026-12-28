@@ -3,11 +3,15 @@
 Scope: the Omen rig side (Linux) or Windows daily side. Loopback-only serving,
 token-auth at the bridge layer, nothing enters `config/bridge_allowlist.json`.
 
-## 0. Pre-flight gate (HARD STOP — never serve unless this exits 0)
-`preflight.sh` checks existence, size >1GB, GGUF magic, and sha256 against the
-publisher's etag. The serve command MUST be chained behind it:
+## 0. Fetch + pre-flight gate (HARD STOP — structurally enforced)
+Models are fetched ONLY via `fetch_model.sh` (downloads to `.part`, verifies GGUF
+magic + size + sha256 against the publisher's etag, then renames and stamps `.ok`).
+`preflight.sh` REFUSES to serve any file without a valid `.ok` stamp whose hash
+still matches — so a truncated, placeholder, or hand-copied file cannot be served.
 ```bash
-./preflight.sh ~/models/qwen3.5-9b-q4_k_m.gguf "$EXPECTED_SHA256" \
+ETAG9B=$(curl -sIL "$URL9B" | grep -i x-linked-etag | tr -d '"' | awk '{print $NF}')
+bash fetch_model.sh "$URL9B" ~/models/qwen3.5-9b-q4_k_m.gguf "$ETAG9B"
+bash preflight.sh ~/models/qwen3.5-9b-q4_k_m.gguf "$ETAG9B" \
   && llama-server -m ~/models/qwen3.5-9b-q4_k_m.gguf --host 127.0.0.1 --port 11435 -c 4096 -ngl 99 -t 6 --reasoning off
 ```
 Lesson logged 2026-12-25: truncated/0-byte downloads (placeholders, wrong HF filenames, connection resets) were served blindly; each had a visible failure signal that was only read after the loader error. Verify the artifact BEFORE the command, as a hard stop, not a remembered step.
