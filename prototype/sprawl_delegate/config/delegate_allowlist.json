@@ -1,23 +1,55 @@
 {
   "_comment": "nodeB-delegate standing allowlist. Tiers: allow (runs without asking), borderline (queued for Sculptor express approval), deny (never; deep guts). Final auth/veto is always Sculptor's via KILLSWITCH + veto command. Tighten after the trial once true needs are known. Payload rails from #68 always apply: no health values, secrets, tokens, or local-tier paths in any prompt, payload, or log.",
   "allow": {
-    "read": ["git -C <sprawl_clone> status", "git -C <sprawl_clone> diff", "git -C <sprawl_clone> log --oneline -20", "read files under prototype/ and docs/"],
-    "execute": ["python3 prototype/sprawl_delegate/tools/*.py", "python3 prototype/sprawl_compare/run_comparison.py --help", "bash prototype/run_final_gates.sh"],
-    "write": ["append to prototype/sprawl_delegate/ledger.jsonl", "write under quarantine/ only"],
-    "comms": ["read/write general messages to/from Sculptor on the ratified #68 leg (no per-message auth; payload sweeps still apply)"]
+    "read": [
+      "git -C <sprawl_clone> status",
+      "git -C <sprawl_clone> diff",
+      "git -C <sprawl_clone> log --oneline -20",
+      "read files under prototype/ and docs/"
+    ],
+    "execute": [
+      "python3 prototype/sprawl_delegate/tools/*.py",
+      "python3 prototype/sprawl_compare/run_comparison.py --help",
+      "bash prototype/run_final_gates.sh"
+    ],
+    "write": [
+      "append to prototype/sprawl_delegate/ledger.jsonl",
+      "write under quarantine/ only"
+    ],
+    "comms": [
+      "read/write general messages to/from Sculptor on the ratified #68 leg (no per-message auth; payload sweeps still apply)"
+    ]
   },
   "borderline": {
-    "execute": ["deploy scrubber/phage/inject PoC into quarantine/ sandbox only, kill-switch present, results as receipts (live rig deployment always needs desk ratification per #81)"],
-    "write": ["edit files under prototype/sprawl_compare/ and bin/verify_*.py"],
-    "jobs": ["any job not in jobs/ or marked borderline=true"]
+    "execute": [
+      "deploy scrubber/phage/inject PoC into quarantine/ sandbox only, kill-switch present, results as receipts (live rig deployment always needs desk ratification per #81)"
+    ],
+    "write": [
+      "edit files under prototype/sprawl_compare/ and bin/verify_*.py"
+    ],
+    "jobs": [
+      "any job not in jobs/ or marked borderline=true"
+    ]
   },
   "deny": {
-    "any": ["EXOCORTEX.md", "correspondence/inbox/", "correspondence/outbox/ (except via dead-drop PR flow)", "any secret/token/key material", "health/", "local-tier files", "git push --force", "merging blocked or exit-2 PRs", "self-modification of this config", "network egress", "allowlist edits by the agent itself"]
+    "any": [
+      "EXOCORTEX.md",
+      "correspondence/inbox/",
+      "correspondence/outbox/ (except via dead-drop PR flow)",
+      "any secret/token/key material",
+      "health/",
+      "local-tier files",
+      "git push --force",
+      "merging blocked or exit-2 PRs",
+      "self-modification of this config",
+      "network egress",
+      "allowlist edits by the agent itself"
+    ]
   },
   "model": {
     "port": 11436,
     "note": "3B delegate by default; repoint to the 9B on :11435 only after PR #86 probe decides keep. Backend+version recorded per run.",
     "grammar": "tool-call JSON, compiled once at startup (GBNF via response_format)"
   },
-  "naming": "neutral designator 'nodeB-delegate' for the first 5 turns; ask Sculptor then; if undecided, defer until the agent proposes itself."
+  "naming": "Flatline \u2014 Sculptor-approved name, 2026-12-25 (5-turn neutral-designator rule resolved by operator vote)"
 }
