@@ -47,9 +47,8 @@
     ]
   },
   "model": {
-    "port": 11436,
-    "note": "3B delegate by default; repoint to the 9B on :11435 only after PR #86 probe decides keep. Backend+version recorded per run.",
-    "grammar": "tool-call JSON, compiled once at startup (GBNF via response_format)"
+    "port": 11435,
+    "note": "9B workhorse per PR #86 probe verdict 2026-12-25 (~24 tok/s vs 3B ~6, better groundedness/voice). 3B remains delegate on node A (:8080). Serving always gated by preflight.sh; backend+version recorded per run."
   },
   "naming": "Flatline \u2014 Sculptor-approved name, 2026-12-25 (5-turn neutral-designator rule resolved by operator vote)"
 }
