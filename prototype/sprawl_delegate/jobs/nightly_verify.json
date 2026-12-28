@@ -1,0 +1,10 @@
+{
+  "name": "nightly_verify",
+  "sha": "pinned-at-ratification",
+  "schedule": "daily",
+  "borderline": false,
+  "steps": [
+    "git -C <sprawl_clone> status",
+    "bash prototype/run_final_gates.sh"
+  ]
+}
