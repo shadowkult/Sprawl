@@ -3,13 +3,14 @@
 Scope: the Omen rig side (Linux) or Windows daily side. Loopback-only serving,
 token-auth at the bridge layer, nothing enters `config/bridge_allowlist.json`.
 
-## 0. Pre-flight gate (mandatory — run before ANY serve attempt)
-Fail loudly if the artifact is missing or empty; never serve on an unverified file:
-```fish
-test -s ~/models/qwen3.5-9b-q4_k_m.gguf && test (stat -c%s ~/models/qwen3.5-9b-q4_k_m.gguf) -gt 1000000000 || begin; echo "GGUF missing/empty — abort"; exit 1; end
-sha256sum ~/models/*.gguf   # must NOT be e3b0c442... (empty-file hash); record real hashes in the run header
+## 0. Pre-flight gate (HARD STOP — never serve unless this exits 0)
+`preflight.sh` checks existence, size >1GB, GGUF magic, and sha256 against the
+publisher's etag. The serve command MUST be chained behind it:
+```bash
+./preflight.sh ~/models/qwen3.5-9b-q4_k_m.gguf "$EXPECTED_SHA256" \
+  && llama-server -m ~/models/qwen3.5-9b-q4_k_m.gguf --host 127.0.0.1 --port 11435 -c 4096 -ngl 99 -t 6 --reasoning off
 ```
-Lesson logged 2026-12-25: two failed serve attempts happened because the model file was 0 bytes; the empty-hash check was only run after the errors. Verify the artifact BEFORE the command, not after.
+Lesson logged 2026-12-25: truncated/0-byte downloads (placeholders, wrong HF filenames, connection resets) were served blindly; each had a visible failure signal that was only read after the loader error. Verify the artifact BEFORE the command, as a hard stop, not a remembered step.
 
 ## 1. Verify and place the model
 - Check the GGUF sha256 against the download record; save it under `models/` (gitignored).
