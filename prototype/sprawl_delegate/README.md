@@ -18,3 +18,11 @@ naming rule resolves (ask Sculptor; if undecided, defer until the agent proposes
 
 ## Tests
 `python3 prototype/sprawl_delegate/tests/test_delegate_allowlist.py`
+
+## Paste hygiene (paste_guard.sh)
+Before pasting any command into fish/Konsole, pipe it through the guard:
+```fish
+function gp; xclip -o -selection clipboard | bash /home/shadowkult/Sprawl/prototype/sprawl_delegate/paste_guard.sh; end
+```
+It blocks: `/path/to` placeholders, `«»<>` markers, autofill-escaped `\~`/`\$`, tilde paths, tilde+`$HOME` globs, and bash `VAR=$(...)` syntax in fish. Exit 1 = do not paste.
+Rules: one short line per paste, absolute paths, check each output before the next line.
