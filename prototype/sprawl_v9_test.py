@@ -1185,6 +1185,11 @@ class Bridge(tk.Tk):
                             highlightcolor=NC_YELLOW)
         self.cmd.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=7)
         self.cmd.bind("<Return>", self._transmit)
+        tk.Button(bottom, text="COPY ⧉", command=self._copy_transcript,
+                  bg="#0a2a3d", fg="#9be8ff", relief=tk.RAISED,
+                  bd=2, activebackground="#0f4258", activeforeground="#e6fbff",
+                  font=("Consolas", 11, "bold"), padx=12, pady=2
+                  ).pack(side=tk.RIGHT, padx=(8, 0))
         tk.Button(bottom, text="TRANSMIT ↵", command=self._transmit,
                   bg="#3d3606", fg=NC_YELLOW, relief=tk.RAISED,
                   bd=2, activebackground="#6b5e0a", activeforeground="#fff766",
@@ -1335,6 +1340,16 @@ class Bridge(tk.Tk):
         self.chat.config(state=tk.DISABLED)
         self._marker_span = 2  # the "…\n\n" block occupies 2 lines
         return int(self.chat.index("end-1c").split(".")[0]) - 2
+
+    def _copy_transcript(self):
+        """Dump the whole transcript to the clipboard (widget is read-only but copyable)."""
+        try:
+            txt = self.chat.get("1.0", tk.END)
+            self.clipboard_clear()
+            self.clipboard_append(txt)
+            self.say("SYSTEM", "transcript copied to clipboard (%d chars)" % len(txt), "system")
+        except Exception as e:
+            self.say("SYSTEM", "copy failed: %s" % e, "system")
 
     def _replace_marker(self, marker, name, reply, is_err=False):
         self.chat.config(state=tk.NORMAL)
