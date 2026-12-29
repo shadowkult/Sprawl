@@ -1183,7 +1183,7 @@ class Bridge(tk.Tk):
         # --- v10 HUD: chair buttons, command buttons, receipt strip ---
         hud = tk.Frame(self, bg=NC_BG)
         hud.pack(fill=tk.X, padx=10, pady=(0, 2))
-        for pid, lbl in (("lib", "LIB"), ("watson", "WATSON"), ("jack", "JACK")):
+        for pid, lbl in (("lib", "LIBRARIAN"), ("watson", "WATSON"), ("jack", "JACK")):
             tk.Button(hud, text=lbl, command=lambda q=pid: self._summon(q),
                       bg="#1c1a06", fg=NC_YELLOW, relief=tk.RAISED, bd=2,
                       font=("Consolas", 10, "bold"), padx=10, pady=1
