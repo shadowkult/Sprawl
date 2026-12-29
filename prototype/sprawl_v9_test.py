@@ -686,7 +686,11 @@ class PersonaDriftWatch(threading.Thread):
 # the Poincaré disk IS in v9 (MANIFOLD://POINCARE renders live), but it
 # draws from the EDGES code constant, not the lattice — so load_lattice_truth
 # is still unused here. Revisit when the disk consumes lattice state.
-VAULT_NOTES_DIR = Path(os.path.expanduser("~/sovereign_rig/vault/notes"))
+_VAULT_CANDS = [os.environ.get("SPRAWL_VAULT", ""),
+                os.path.expanduser("~/sovereign_rig/vault/notes"),
+                os.path.expanduser("~/rig/sovereign-rig/vault/notes")]
+VAULT_NOTES_DIR = Path(next((c for c in _VAULT_CANDS if c and os.path.isdir(c)),
+                            os.path.expanduser("~/sovereign_rig/vault/notes")))
 LATTICE_CACHE_PATH = Path(os.path.expanduser("~/.sprawl/synaptic_lattice.json"))
 
 GIBSONIAN_INVARIANT = """
