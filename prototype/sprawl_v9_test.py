@@ -1467,6 +1467,27 @@ class Bridge(tk.Tk):
         self.say("SYSTEM", f"PUSH {pid}: card synced, sha {h}", "system")
         self._receipt("push_seat", f"{pid}:{h}")
 
+    def _correct(self, text):
+        """/correct <text> — append a correction to the active chair's vault card,
+        hash-chained (each entry stores the previous entry's sha256) so any
+        later silent edit breaks the chain and is detectable."""
+        import hashlib
+        pid = self.council_active
+        vault = os.environ.get("SPRAWL_VAULT") or os.path.expanduser("~/rig/sovereign-rig/vault/notes")
+        card = os.path.join(vault, f"persona-{pid}.md")
+        prev = ""
+        if os.path.exists(card):
+            prev = hashlib.sha256(open(card, "rb").read()).hexdigest()
+        ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        entry = (f"\n## correction {ts}\nprev-sha256: {prev or 'GENESIS'}\n"
+                 f"sha256-of-entry: PENDING\n\n{text}\n")
+        ehash = hashlib.sha256(entry.replace("PENDING", "").encode()).hexdigest()
+        entry = entry.replace("PENDING", ehash)
+        with open(card, "a", encoding="utf-8") as f:
+            f.write(entry)
+        self.say("WATSON", f"[CORRECTION LOGGED // {pid.upper()}] {ts} entry-sha {ehash[:12]} chain-prev {prev[:12] if prev else 'GENESIS'}", "watson")
+        self._receipt("correct", f"{pid}:{ehash[:12]}")
+
     def _replace_marker(self, marker, name, reply, is_err=False):
         self.chat.config(state=tk.NORMAL)
         # delete exactly the previously inserted block (it may span multiple
@@ -1821,6 +1842,9 @@ class Bridge(tk.Tk):
                     self.say("WATSON", rag.strip(), "watson")
                 else:
                     self.say("WATSON", "No grounded record of that.", "watson")
+        elif low.startswith("/correct "):
+            self.say("SCULPTOR", raw, "sculptor")
+            self._correct(low[len("/correct "):].strip())
         elif low == "/links":
             self.say("SCULPTOR", raw, "sculptor")
             lines = ["[LINK RING // DETERMINISTIC EDGES]"]
