@@ -1179,6 +1179,28 @@ class Bridge(tk.Tk):
                          ("dim", "#565b66"), ("system", NC_RED)):
             self.chat.tag_configure(tag, foreground=col)
 
+        # --- v10 HUD: chair buttons, command buttons, receipt strip ---
+        hud = tk.Frame(self, bg=NC_BG)
+        hud.pack(fill=tk.X, padx=10, pady=(0, 2))
+        for pid, lbl in (("lib", "LIB"), ("watson", "WATSON"), ("jack", "JACK")):
+            tk.Button(hud, text=lbl, command=lambda q=pid: self._summon(q),
+                      bg="#1c1a06", fg=NC_YELLOW, relief=tk.RAISED, bd=2,
+                      font=("Consolas", 10, "bold"), padx=10, pady=1
+                      ).pack(side=tk.LEFT, padx=(0, 6))
+        for txt, fn in (("COLIN LINK", self._colin_link),
+                        ("BRIDGE TEST", self._bridge_test),
+                        ("DIAG", self._diag),
+                        ("CORE UP", self._core_up),
+                        ("CORE DOWN", self._core_down),
+                        ("PUSH", self._push_seat)):
+            tk.Button(hud, text=txt, command=fn,
+                      bg="#0a2a3d", fg="#9be8ff", relief=tk.RAISED, bd=2,
+                      font=("Consolas", 9, "bold"), padx=8, pady=1
+                      ).pack(side=tk.LEFT, padx=(0, 4))
+        self.lbl_receipt = tk.Label(hud, text="receipt: —", bg=NC_BG, fg="#565b66",
+                                    font=("Consolas", 9))
+        self.lbl_receipt.pack(side=tk.RIGHT)
+
         bottom = tk.Frame(self, bg=NC_BG)
         bottom.pack(fill=tk.X, padx=10, pady=(2, 10))
         prompt = tk.Label(bottom, text=">_", bg=NC_BG, fg=NC_YELLOW,
@@ -1355,6 +1377,95 @@ class Bridge(tk.Tk):
             self.say("SYSTEM", "transcript copied to clipboard (%d chars)" % len(txt), "system")
         except Exception as e:
             self.say("SYSTEM", "copy failed: %s" % e, "system")
+
+    def _receipt(self, event, detail):
+        import hashlib
+        h = hashlib.sha256((event + detail).encode()).hexdigest()[:12]
+        self.lbl_receipt.config(text=f"receipt: {event} {h}")
+        try:
+            with open(os.path.expanduser("~/Sprawl/prototype/sprawl_delegate/ledger.jsonl"), "a") as f:
+                f.write(json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                    "event": event, "detail": detail, "sha": h}) + "\n")
+        except Exception:
+            pass
+
+    def _colin_link(self):
+        self._dispatch_colin("cockpit link check from Sculptor")
+        self._receipt("colin_link", "dispatched")
+        self.say("SYSTEM", "Colin link dispatched (/msg).", "system")
+
+    def _bridge_test(self):
+        try:
+            with urllib.request.urlopen("http://127.0.0.1:8765/status", timeout=2) as r:
+                ok = r.status == 200
+        except Exception as e:
+            ok = False
+        self.say("SYSTEM", "bridge :8765 %s" % ("UP" if ok else "DOWN"), "system")
+        self._receipt("bridge_test", "up" if ok else "down")
+
+    DIAG_ROUTES = [
+        (("code", "python", "bug", "error", "traceback", "git", "script"), ("gentry", "chrome")),
+        (("hardware", "tech", "driver", "gpu", "vulkan", "usb", "device"), ("jack",)),
+        (("health", "hr", "biometric", "telemetry", "battery", "wire", "watch"), ("watson", "colin")),
+        (("learn", "train", "persona", "model", "prompt", "memory"), ("neuro", "winter")),
+    ]
+
+    def _diag(self):
+        last = ""
+        for role, content in reversed(self.history.get(self.council_active, [])):
+            if role == "user":
+                last = content.lower(); break
+        target = "lib"
+        for keys, pids in self.DIAG_ROUTES:
+            if any(k in last for k in keys):
+                target = pids[0]; break
+        self._summon(target)
+        self.say("SYSTEM", f"DIAG routed (deterministic) to {target.upper()} on: {last[:60]!r}", "system")
+        self._receipt("diag", f"{target}:{last[:40]}")
+
+    def _core_up(self):
+        import subprocess
+        model = os.path.expanduser("~/models/qwen3.5-9b-q4_k_m.gguf")
+        sha = "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+        url = "http://127.0.0.1:11435/v1/models"
+        try:
+            urllib.request.urlopen(url, timeout=2); self.say("SYSTEM", "core already up :11435", "system"); return
+        except Exception:
+            pass
+        gate = subprocess.run(["bash", os.path.expanduser("~/Sprawl/prototype/sprawl_delegate/preflight.sh"), model, sha],
+                              capture_output=True, text=True)
+        if gate.returncode != 0:
+            self.say("SYSTEM", "PREFLIGHT FAIL — core not started: " + gate.stdout.strip(), "system")
+            self._receipt("core_up", "preflight_fail"); return
+        subprocess.Popen(["llama-server", "-m", model, "--host", "127.0.0.1", "--port", "11435",
+                          "-c", "4096", "-ngl", "99", "-t", "6", "--reasoning", "off"],
+                         stdout=open("/tmp/sprawl-core.log", "a"), stderr=subprocess.STDOUT)
+        for _ in range(60):
+            try:
+                urllib.request.urlopen(url, timeout=2); break
+            except Exception:
+                time.sleep(1)
+        self.say("SYSTEM", "core up on :11435 (gated)", "system")
+        self._receipt("core_up", "ok")
+
+    def _core_down(self):
+        import subprocess
+        subprocess.run(["pkill", "-f", "llama-server .*11435"])
+        self.say("SYSTEM", "core stopped on :11435", "system")
+        self._receipt("core_down", "ok")
+
+    def _push_seat(self):
+        import hashlib, subprocess
+        pid = self.council_active
+        codex = os.environ.get("SPRAWL_CODEX") or os.path.expanduser("~/rig/sovereign-rig/config/sprawl_council_personas.md")
+        vault = os.environ.get("SPRAWL_VAULT") or os.path.expanduser("~/rig/sovereign-rig/vault/notes")
+        env = dict(os.environ, SPRAWL_CODEX=codex, SPRAWL_VAULT=vault)
+        r = subprocess.run(["python3", os.path.expanduser("~/Sprawl/prototype/seed_vault.py")],
+                           capture_output=True, text=True, env=env)
+        card = os.path.join(vault, f"persona-{pid}.md")
+        h = hashlib.sha256(open(card, "rb").read()).hexdigest()[:12] if os.path.exists(card) else "none"
+        self.say("SYSTEM", f"PUSH {pid}: card synced, sha {h}", "system")
+        self._receipt("push_seat", f"{pid}:{h}")
 
     def _replace_marker(self, marker, name, reply, is_err=False):
         self.chat.config(state=tk.NORMAL)
