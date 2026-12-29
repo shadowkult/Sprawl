@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Sprawl BRIDGE UP
+Comment=Start the wrist bridge on the Omen (LAN-only, token-authed)
+Exec=/home/shadowkult/Sprawl/launch/sprawl-bridge-up.sh
+Icon=utilities-terminal
+Type=Application
+Terminal=true
+Categories=Utility;
