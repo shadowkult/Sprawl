@@ -16,7 +16,16 @@ def _find_codex():
     return None
 
 PERSONAS_MD = _find_codex() or os.path.expanduser("~/sovereign_rig/config/sprawl_council_personas.md")
-VAULT = pathlib.Path(os.path.expanduser("~/sovereign_rig/vault/notes"))
+def _find_vault():
+    cands = [os.environ.get("SPRAWL_VAULT", ""),
+             os.path.expanduser("~/sovereign_rig/vault/notes"),
+             os.path.expanduser("~/rig/sovereign-rig/vault/notes")]
+    for c in cands:
+        if c and os.path.isdir(c):
+            return c
+    return None
+
+VAULT = pathlib.Path(_find_vault() or os.path.expanduser("~/sovereign_rig/vault/notes"))
 LEDGER = pathlib.Path(__file__).resolve().parent / "sprawl_delegate" / "ledger.jsonl"
 
 SEAT_TOKENS = [("JACK","jack"),("DIXIE","dixie"),("WINTERMUTE","winter"),("LIBRARIAN","lib"),
@@ -31,7 +40,9 @@ def main():
         print("then run with: SPRAWL_CODEX=/path/to/sprawl_council_personas.md python3 prototype/seed_vault.py")
         return 1
     text = md.read_text(encoding="utf-8", errors="replace")
-    VAULT.mkdir(parents=True, exist_ok=True)
+    if not VAULT.is_dir():
+        print("FAIL: vault dir not found; set SPRAWL_VAULT=/path/to/vault/notes"); return 1
+    print("vault dir:", VAULT)
     written = []
     for sec in re.split(r"(?m)^##\s+", text)[1:]:
         sec_clean = sec.strip()
