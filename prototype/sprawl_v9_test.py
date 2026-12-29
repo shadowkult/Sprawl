@@ -1476,25 +1476,38 @@ class Bridge(tk.Tk):
             c.create_line(bx, by, bx + dx * L, by, fill=NC_BLUE, width=2)
             c.create_line(bx, by, bx, by + dy * L, fill=NC_BLUE, width=2)
         c.create_text(ox + m + 6, oy + m + 16, anchor="w",
-                      text="MANIFOLD://POINCARE", fill=NC_GREEN_DIM,
+                      text="LINK RING // LIVE", fill=NC_GREEN_DIM,
                       font=("Consolas", 8))
         c.create_text(ox + size - m - 6, oy + size - m - 16, anchor="e",
                       text="SECTOR GRID LIVE", fill=NC_GREEN_DIM,
                       font=("Consolas", 8))
 
-        core = _pc_apply(self.view, (0.0, 0.0))
-        core = (cx + core[0] * r, cy + core[1] * r)
+        # v10: honest ring graph replaces the Poincare disk — core at center,
+        # chairs evenly on a ring, EDGES drawn as chords.
+        core = (cx, cy)
         c.create_oval(core[0] - 5 - pulse * 2, core[1] - 5 - pulse * 2,
                       core[0] + 5 + pulse * 2, core[1] + 5 + pulse * 2,
                       fill=NC_GREEN, outline=NC_WHITE)
+        c.create_text(cx, cy + 16, text="CORE", fill=NC_GREEN_DIM,
+                      font=("Consolas", 8), anchor="n")
         self.hit["core"] = core
+
+        ring_r = r * 0.78
+        pos = {}
+        n = len(COUNCIL)
+        for i, (pid, label, u, rgb, status) in enumerate(COUNCIL):
+            ang = -math.pi / 2 + 2 * math.pi * i / n
+            pos[pid] = (cx + ring_r * math.cos(ang), cy + ring_r * math.sin(ang))
+        for a, b in EDGES:
+            if a in pos and b in pos:
+                c.create_line(pos[a][0], pos[a][1], pos[b][0], pos[b][1],
+                              fill="#1c2a38", width=2)
+        c.create_oval(cx - ring_r, cy - ring_r, cx + ring_r, cy + ring_r,
+                      outline="#16222e", width=1)
 
         sweep_ang = ((time.time() - self.t0) * 0.22) % (2 * math.pi)
         for pid, label, u, rgb, status in COUNCIL:
-            z = _pc_apply(self.view, u)
-            if _pc_abs2(z) > 0.995:
-                continue
-            sx, sy = cx + z[0] * r, cy + z[1] * r
+            sx, sy = pos[pid]
             active = pid == self.council_active
             quar = status == "QUARANTINED"
             col = "#%02x%02x%02x" % rgb
