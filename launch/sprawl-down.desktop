@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Sprawl DOWN (stop core)
+Comment=Stop the 9B core on :11435
+Exec=/home/shadowkult/Sprawl/launch/sprawl-down.sh
+Icon=utilities-terminal
+Type=Application
+Terminal=true
+Categories=Utility;

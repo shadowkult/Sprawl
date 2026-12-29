@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Sprawl UP (core + cockpit)
+Comment=Preflight-gated 9B serve on :11435, then launch the v9 cockpit
+Exec=/home/shadowkult/Sprawl/launch/sprawl-up.sh
+Icon=utilities-terminal
+Type=Application
+Terminal=true
+Categories=Utility;

@@ -5,3 +5,9 @@ Copy `sprawl-cockpit.desktop` to the Omen desktop:
 Double-click (or right-click > Allow Launching) to start the v9 cockpit.
 Manual launch: python3 /home/shadowkult/Sprawl/prototype/sprawl_v9_test.py
 Requires: python3 + tkinter + X11/Wayland session on node B.
+
+## UP/DOWN buttons (node B)
+  cp /home/shadowkult/Sprawl/launch/sprawl-up.desktop /home/shadowkult/Sprawl/launch/sprawl-down.desktop /home/shadowkult/Desktop/
+  chmod +x /home/shadowkult/Desktop/sprawl-*.desktop
+- Double-click **Sprawl UP**: preflight-gated 9B serve on :11435 + cockpit launch (idempotent).
+- Double-click **Sprawl DOWN**: stops the core only.
