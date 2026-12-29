@@ -1697,6 +1697,14 @@ class Bridge(tk.Tk):
                     self.say("WATSON", rag.strip(), "watson")
                 else:
                     self.say("WATSON", "No grounded record of that.", "watson")
+        elif low == "/links":
+            self.say("SCULPTOR", raw, "sculptor")
+            lines = ["[LINK RING // DETERMINISTIC EDGES]"]
+            for a, b in EDGES:
+                lines.append(f"- {a.upper()} <-> {b.upper()}")
+            lines.append(f"- nodes: {len(COUNCIL)} chairs + core; active: {self.council_active.upper()}")
+            self.say("WATSON", "\n".join(lines), "watson")
+            self._receipt("links", f"{len(EDGES)} edges")
         elif low == "/drift" or low.startswith("/drift "):
             self.say("SCULPTOR", raw, "sculptor")
             if low == "/drift accept":
