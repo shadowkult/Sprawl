@@ -176,7 +176,7 @@ def _pc_geodesic(p1, p2, samples=32):
 
 _MAIN_OVERRIDE = os.environ.get("SPRAWL_MAIN", "").strip().lower()
 COUNCIL = [
-    ("lib",         "LIB",      (0.28, 0.20),  (255, 210, 60),  "MAIN"),
+    ("lib",         "LIBRARIAN", (0.28, 0.20),  (255, 210, 60),  "MAIN"),
     ("winter",      "WINTER",   (-0.22, 0.24), (0, 240, 255),   "CANONICAL"),
     ("jack",        "JACK",     (-0.42, -0.26), (255, 140, 30), "CANONICAL"),
     ("chrome",      "CHROME",   (0.44, -0.30), (120, 220, 255), "CANONICAL"),
