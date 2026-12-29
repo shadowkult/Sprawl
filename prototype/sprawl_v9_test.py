@@ -720,13 +720,14 @@ CRITICAL SOVEREIGN INVARIANTS:
 def scan_vault_notes(query_text):
     if not VAULT_NOTES_DIR.exists():
         return ""
-    words = set(re.findall(r"\w{4,}", query_text.lower()))
+    words = set(re.findall(r"\w{3,}", query_text.lower()))
     matches = []
     for note_path in sorted(VAULT_NOTES_DIR.glob("*.md"))[:100]:
         try:
             with open(note_path, "r", encoding="utf-8", errors="replace") as f:
                 text = f.read()
-            match_count = sum(1 for w in words if w in text.lower())
+            hay = (text + " " + note_path.stem).lower()  # match filename too (persona-lib)
+            match_count = sum(1 for w in words if w in hay)
             if match_count >= 2:
                 lines = [l.strip() for l in text.splitlines()
                          if l.strip() and not l.startswith("#")][:3]
