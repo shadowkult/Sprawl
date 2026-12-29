@@ -4,7 +4,18 @@ Read-only on the codex; writes only into the vault notes dir. Idempotent (overwr
 its own persona-*.md files). Prints a receipt line per card."""
 import os, re, sys, time, pathlib, json
 
-PERSONAS_MD = os.path.expanduser("~/sovereign_rig/config/sprawl_council_personas.md")
+def _find_codex():
+    cands = [os.environ.get("SPRAWL_CODEX", ""),
+             os.path.expanduser("~/sovereign_rig/config/sprawl_council_personas.md"),
+             os.path.expanduser("~/sovereign-rig/config/sprawl_council_personas.md"),
+             os.path.expanduser("~/rig/config/sprawl_council_personas.md"),
+             os.path.expanduser("~/Projects/sovereign-rig/config/sprawl_council_personas.md")]
+    for c in cands:
+        if c and os.path.exists(c):
+            return c
+    return None
+
+PERSONAS_MD = _find_codex() or os.path.expanduser("~/sovereign_rig/config/sprawl_council_personas.md")
 VAULT = pathlib.Path(os.path.expanduser("~/sovereign_rig/vault/notes"))
 LEDGER = pathlib.Path(__file__).resolve().parent / "sprawl_delegate" / "ledger.jsonl"
 
@@ -15,7 +26,10 @@ SEAT_TOKENS = [("JACK","jack"),("DIXIE","dixie"),("WINTERMUTE","winter"),("LIBRA
 def main():
     md = pathlib.Path(PERSONAS_MD)
     if not md.exists():
-        print("FAIL: codex not found at", PERSONAS_MD); return 1
+        print("FAIL: codex not found; searched SPRAWL_CODEX + candidate paths;")
+        print("locate it with: find /home/shadowkult -name sprawl_council_personas.md 2>/dev/null")
+        print("then run with: SPRAWL_CODEX=/path/to/sprawl_council_personas.md python3 prototype/seed_vault.py")
+        return 1
     text = md.read_text(encoding="utf-8", errors="replace")
     VAULT.mkdir(parents=True, exist_ok=True)
     written = []
