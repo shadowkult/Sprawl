@@ -94,7 +94,8 @@ LEDGERS = [
 ]
 CORTEX_JSON = os.path.expanduser("~/sovereign_rig/config/sprawl_council_cortex.json")
 PERSONAS_MD = os.path.expanduser("~/sovereign_rig/config/sprawl_council_personas.md")
-LLAMA_URL = "http://127.0.0.1:8080/v1/chat/completions"
+import os
+LLAMA_URL = os.environ.get("SPRAWL_CORE_URL", "http://127.0.0.1:8080/v1/chat/completions")
 
 # ---------------------------------------------------------------------------
 # council geometry (verified in v7)
