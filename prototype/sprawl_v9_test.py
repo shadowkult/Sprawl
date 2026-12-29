@@ -1091,7 +1091,7 @@ class Bridge(tk.Tk):
 
         ribbon = tk.Frame(self, bg=NC_BG, height=28)
         ribbon.pack(fill=tk.X, padx=10, pady=(8, 2))
-        self.diode_core = tk.Label(ribbon, text="◉ CORE 8080", bg=NC_BG,
+        self.diode_core = tk.Label(ribbon, text="◉ CORE %s" % LLAMA_URL.rsplit("/", 3)[-3], bg=NC_BG,
                                    fg=NC_GREEN, font=("Consolas", 9, "bold"))
         self.diode_core.pack(side=tk.LEFT, padx=(2, 10))
         self.diode_bridge = tk.Label(ribbon, text="◌ BRIDGE", bg=NC_BG,
@@ -1326,16 +1326,21 @@ class Bridge(tk.Tk):
         self.chat.insert(tk.END, "…\n\n", ("thinking",))
         self.chat.see(tk.END)
         self.chat.config(state=tk.DISABLED)
+        self._marker_span = 2  # the "…\n\n" block occupies 2 lines
         return int(self.chat.index("end-1c").split(".")[0]) - 2
 
     def _replace_marker(self, marker, name, reply, is_err=False):
         self.chat.config(state=tk.NORMAL)
+        # delete exactly the previously inserted block (it may span multiple
+        # lines — a fixed 2-line delete left residue and duplicated replies)
+        span = getattr(self, "_marker_span", 2)
         try:
-            self.chat.delete(f"{marker}.0", f"{marker + 2}.0")
+            self.chat.delete(f"{marker}.0", f"{marker + span}.0")
         except tk.TclError:
             pass
         self.chat.insert(f"{marker}.0", f"{reply}\n\n",
                          ("system" if is_err else "watson",))
+        self._marker_span = reply.count("\n") + 2
         self.chat.see(tk.END)
         self.chat.config(state=tk.DISABLED)
 
