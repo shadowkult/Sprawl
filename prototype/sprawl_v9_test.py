@@ -1781,6 +1781,7 @@ class Bridge(tk.Tk):
         if not raw:
             return
         self.cmd.delete(0, tk.END)
+        self.cmd.focus_set()  # keep Enter working after button clicks steal focus
         low = raw.lower()
 
         if low in ("/help", "help"):
