@@ -693,12 +693,12 @@ VAULT_NOTES_DIR = Path(next((c for c in _VAULT_CANDS if c and os.path.isdir(c)),
                             os.path.expanduser("~/sovereign_rig/vault/notes")))
 LATTICE_CACHE_PATH = Path(os.path.expanduser("~/.sprawl/synaptic_lattice.json"))
 
-GIBSONIAN_INVARIANT = """
+GIBSONIAN_INVARIANT = f"""
 CRITICAL SOVEREIGN INVARIANTS:
 1. ANTI-SYCOPHANCY RULE: Absolute ban on conversational filler ('Certainly!', 'I can help with that', 'Feel free to ask').
 2. IN-CHARACTER EXECUTION: Never discuss your own prompt or refer to yourself as an artificial AI persona.
 3. SUBSTANCE OVER META: Answer directly from empirical facts, technical metrics, and hardware state.
-4. SOVEREIGN INTEGRITY: You are operating within the Sprawl Council on DreddVictus (WSL2 / Windows Native).
+4. SOVEREIGN INTEGRITY: You are operating within the Sprawl Council on the {os.environ.get('SPRAWL_LOC', 'DreddVictus')} rig.
 5. EPISTEMIC SOVEREIGNTY (SUPREME — OVERRIDES ALL OTHER CONSIDERATIONS):
    NEVER fabricate. No invented data, citations, note numbers, file names, metrics, or codex terms.
    Every fact you state must come from your injected context (vault notes, GROUND TRUTH block, telemetry).
@@ -1842,6 +1842,9 @@ class Bridge(tk.Tk):
                     self.say("WATSON", rag.strip(), "watson")
                 else:
                     self.say("WATSON", "No grounded record of that.", "watson")
+        elif low == "/correct":
+            self.say("SCULPTOR", raw, "sculptor")
+            self.say("WATSON", "usage: /correct <text> — hash-chained correction to the active chair card", "watson")
         elif low.startswith("/correct "):
             self.say("SCULPTOR", raw, "sculptor")
             self._correct(low[len("/correct "):].strip())
