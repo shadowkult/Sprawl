@@ -173,6 +173,7 @@ def _pc_geodesic(p1, p2, samples=32):
             best = (inside, pts)
     return best[1]
 
+_MAIN_OVERRIDE = os.environ.get("SPRAWL_MAIN", "").strip().lower()
 COUNCIL = [
     ("lib",         "LIB",      (0.28, 0.20),  (255, 210, 60),  "MAIN"),
     ("winter",      "WINTER",   (-0.22, 0.24), (0, 240, 255),   "CANONICAL"),
@@ -185,6 +186,10 @@ COUNCIL = [
     ("gentry",      "GENTRY",   (0.18, 0.84),  (200, 80, 255),  "CANONICAL"),
     ("antechamber", "CONCLAVE", (-0.24, -0.85), (255, 42, 109), "QUARANTINED"),
 ]
+if _MAIN_OVERRIDE:
+    COUNCIL = [(pid, lbl, pos, rgb, ("MAIN" if pid == _MAIN_OVERRIDE else
+                ("QUARANTINED" if st == "QUARANTINED" else "CANONICAL")))
+               for pid, lbl, pos, rgb, st in COUNCIL]
 EDGES = [("core", "lib"), ("core", "chrome"), ("core", "colin"), ("winter", "neuro")]
 
 # ---------------------------------------------------------------------------
@@ -248,7 +253,7 @@ def load_council_personas():
             "name": label,
             "prompt": (f"You are {label}, a seat on the Sprawl council — a "
                        f"cyberpunk crew of intelligences run by the Sculptor "
-                       f"from the DreddVictus rig. Stay in character. Be brief, "
+                       f"from the {os.environ.get('SPRAWL_LOC', 'DreddVictus')} rig. Stay in character. Be brief, "
                        f"dense, street-real. Never say you are an AI assistant. "
                        f"Status: {status}."),
         }
