@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Sprawl Cockpit (v9)
+Comment=Launch the Sprawl v9 merged cockpit (NC bridge + v7 organs)
+Exec=python3 /home/shadowkult/Sprawl/prototype/sprawl_v9_test.py
+Icon=utilities-terminal
+Type=Application
+Terminal=true
+Categories=Utility;
