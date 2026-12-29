@@ -1096,7 +1096,9 @@ class Bridge(tk.Tk):
 
         ribbon = tk.Frame(self, bg=NC_BG, height=28)
         ribbon.pack(fill=tk.X, padx=10, pady=(8, 2))
-        self.diode_core = tk.Label(ribbon, text="◉ CORE %s" % LLAMA_URL.rsplit("/", 3)[-3], bg=NC_BG,
+        from urllib.parse import urlparse as _up
+        _core_host = _up(LLAMA_URL).netloc
+        self.diode_core = tk.Label(ribbon, text="◉ CORE %s" % _core_host, bg=NC_BG,
                                    fg=NC_GREEN, font=("Consolas", 9, "bold"))
         self.diode_core.pack(side=tk.LEFT, padx=(2, 10))
         self.diode_bridge = tk.Label(ribbon, text="◌ BRIDGE", bg=NC_BG,
