@@ -11,3 +11,7 @@ Requires: python3 + tkinter + X11/Wayland session on node B.
   chmod +x /home/shadowkult/Desktop/sprawl-*.desktop
 - Double-click **Sprawl UP**: preflight-gated 9B serve on :11435 + cockpit launch (idempotent).
 - Double-click **Sprawl DOWN**: stops the core only.
+
+## Bridge UP/DOWN buttons (node B)
+  cp launch/sprawl-bridge-up.desktop launch/sprawl-bridge-down.desktop to Desktop.
+Cockpit uses SPRAWL_BRIDGE_URL (default http://127.0.0.1:8765) for COLIN LINK / BRIDGE TEST / /msg.

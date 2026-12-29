@@ -96,6 +96,7 @@ CORTEX_JSON = os.path.expanduser("~/sovereign_rig/config/sprawl_council_cortex.j
 PERSONAS_MD = os.path.expanduser("~/sovereign_rig/config/sprawl_council_personas.md")
 import os
 LLAMA_URL = os.environ.get("SPRAWL_CORE_URL", "http://127.0.0.1:8080/v1/chat/completions")
+BRIDGE_URL = os.environ.get("SPRAWL_BRIDGE_URL", "http://127.0.0.1:8765")
 
 # ---------------------------------------------------------------------------
 # council geometry (verified in v7)
@@ -225,7 +226,7 @@ def latest_hr():
 
 def bridge_status():
     try:
-        with urllib.request.urlopen("http://127.0.0.1:8765/status", timeout=1.0) as r:
+        with urllib.request.urlopen(BRIDGE_URL + "/status", timeout=1.0) as r:
             return r.status == 200
     except Exception:
         return False
@@ -1396,11 +1397,11 @@ class Bridge(tk.Tk):
 
     def _bridge_test(self):
         try:
-            with urllib.request.urlopen("http://127.0.0.1:8765/status", timeout=2) as r:
+            with urllib.request.urlopen(BRIDGE_URL + "/status", timeout=2) as r:
                 ok = r.status == 200
         except Exception as e:
             ok = False
-        self.say("SYSTEM", "bridge :8765 %s" % ("UP" if ok else "DOWN"), "system")
+        self.say("SYSTEM", "bridge %s %s" % (BRIDGE_URL, "UP" if ok else "DOWN"), "system")
         self._receipt("bridge_test", "up" if ok else "down")
 
     DIAG_ROUTES = [
@@ -1507,7 +1508,7 @@ class Bridge(tk.Tk):
         receipts = []
         try:
             data = json.dumps({"text": txt, "sender": "SCULPTOR"}).encode("utf-8")
-            r = urllib.request.Request("http://127.0.0.1:8765/inbox/push",
+            r = urllib.request.Request(BRIDGE_URL + "/inbox/push",
                                        data=data, headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(r, timeout=3) as resp:
                 body = resp.read().decode("utf-8", "replace")
