@@ -755,6 +755,10 @@ def get_ground_truth_block():
     n_notes = (len(list(VAULT_NOTES_DIR.glob("*.md")))
                if VAULT_NOTES_DIR.exists() else 0)
     lines.append("vault_notes_count: %d" % n_notes)
+    prof = VAULT_NOTES_DIR / "sculptor.md"
+    if prof.exists():
+        ptext = prof.read_text(errors="replace").strip().replace("\n", " ")
+        lines.append("sculptor_profile: %s" % ptext[:400])
     hr, hr_age = latest_hr()
     if hr is not None and hr_age is not None and hr_age < 600:
         lines.append("last_recorded_hr: %.0f bpm (sampled %.0f min ago)"
@@ -1511,6 +1515,7 @@ class Bridge(tk.Tk):
         self._receipt("correct", f"{pid}:{ehash[:12]}")
 
     def _replace_marker(self, marker, name, reply, is_err=False):
+        self._last_reply = ("%d chars" % len(reply)) if reply else "empty"
         self.chat.config(state=tk.NORMAL)
         # delete exactly the previously inserted block (it may span multiple
         # lines — a fixed 2-line delete left residue and duplicated replies)
@@ -1798,7 +1803,7 @@ class Bridge(tk.Tk):
 
     # ---------- command line ----------
     DOORS = ["/help", "/msg", "/kick", "/vault", "/links", "/bridge", "/correct",
-             "/drift", "/ast", "/accent", "/status", "/summon", "/freeze", "/who",
+             "/drift", "/ast", "/accent", "/status", "/summon", "/freeze", "/who", "/rigstat",
              "/lattice", "/rigstat", "/checkpatch", "/correlate"]
 
     def _rolodex(self):
@@ -1820,6 +1825,21 @@ class Bridge(tk.Tk):
         ent.bind("<KeyRelease>", refresh)
         refresh()
         self._receipt("rolodex", "opened")
+
+    def _rigstat(self):
+        import urllib.request as _u
+        out = []
+        try:
+            with _u.urlopen("http://127.0.0.1:11435/metrics", timeout=2) as r:
+                mt = r.read().decode(errors="replace")
+            for line in mt.splitlines():
+                if line.startswith("llamacpp:tokens_generated_total") or line.startswith("llamacpp:prompt_tokens_total"):
+                    out.append(line.strip())
+        except Exception:
+            out.append("core metrics: unreachable")
+        out.append("last_reply: %s" % getattr(self, "_last_reply", "none yet"))
+        self.say("WATSON", "[RIGSTAT // DETERMINISTIC]\n" + "\n".join(out), "watson")
+        self._receipt("rigstat", "ok")
 
     def _enter_trace(self, event=None):
         try:
@@ -1897,6 +1917,9 @@ class Bridge(tk.Tk):
                     self.say("WATSON", rag.strip(), "watson")
                 else:
                     self.say("WATSON", "No grounded record of that.", "watson")
+        elif low == "/rigstat":
+            self.say("SCULPTOR", raw, "sculptor")
+            self._rigstat()
         elif low == "/bridge" or low.startswith("/bridge "):
             self.say("SCULPTOR", raw, "sculptor")
             arg = raw.split(None, 1)[1].strip().lower() if " " in raw else ""
