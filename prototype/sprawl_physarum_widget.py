@@ -65,7 +65,7 @@ class Widget(tk.Tk):
             self.cv.create_text(x, y - rad - 10, text=n.upper(), fill="#9aa3b2",
                                 font=("Consolas", 8))
         total = sum(w.values())
-        self.cv.create_text(260, 512, text=f"receipts seen: {int(total)}  ·  tubes thicken with traffic, thin when quiet",
+        self.cv.create_text(260, 512, anchor="center", text=f"receipts seen: {int(total)}  ·  tubes thicken with traffic, thin when quiet",
                             fill="#565b66", font=("Consolas", 9))
         self.after(1000, self.tick)
 
