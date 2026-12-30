@@ -1213,6 +1213,7 @@ class Bridge(tk.Tk):
                             highlightcolor=NC_YELLOW)
         self.cmd.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=7)
         self.cmd.bind("<Return>", self._transmit)
+        self.bind_all("<Return>", self._transmit)  # Enter works regardless of which button last had focus
         tk.Button(bottom, text="COPY ⧉", command=self._copy_transcript,
                   bg="#0a2a3d", fg="#9be8ff", relief=tk.RAISED,
                   bd=2, activebackground="#0f4258", activeforeground="#e6fbff",
