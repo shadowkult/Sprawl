@@ -12,7 +12,7 @@ class Mock(tk.Tk):
         top = tk.Frame(self, bg=BG); top.pack(fill=tk.X, padx=8, pady=6)
         for t in ("CORE 127.0.0.1:11435", "BRIDGE", "COLIN", "16:02"):
             tk.Label(top, text=t, bg=BG, fg=ACC, font=("Consolas", 9, "bold")).pack(side=tk.LEFT, padx=8)
-                body = tk.Frame(self, bg=BG); body.pack(fill=tk.BOTH, expand=True, padx=8)
+        body = tk.Frame(self, bg=BG); body.pack(fill=tk.BOTH, expand=True, padx=8)
         left = tk.Frame(body, bg=PANEL, width=460); left.pack(side=tk.LEFT, fill=tk.BOTH); left.pack_propagate(False)
         tk.Label(left, text="TRANSCRIPT", bg=PANEL, fg=ACC, font=("Consolas",9,"bold")).pack(anchor="w", padx=8, pady=4)
         tk.Text(left, bg=PANEL, fg=FG, font=("Consolas",10), height=14).pack(fill=tk.BOTH, expand=True, padx=8)
