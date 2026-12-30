@@ -177,12 +177,12 @@ def _pc_geodesic(p1, p2, samples=32):
 _MAIN_OVERRIDE = os.environ.get("SPRAWL_MAIN", "").strip().lower()
 COUNCIL = [
     ("lib",         "LIBRARIAN", (0.28, 0.20),  (255, 210, 60),  "MAIN"),
-    ("winter",      "WINTER",   (-0.22, 0.24), (0, 240, 255),   "CANONICAL"),
+    ("winter",      "WINTERMUTE",   (-0.22, 0.24), (0, 240, 255),   "CANONICAL"),
     ("jack",        "JACK",     (-0.42, -0.26), (255, 140, 30), "CANONICAL"),
     ("chrome",      "CHROME",   (0.44, -0.30), (120, 220, 255), "CANONICAL"),
     ("watson",      "WATSON",   (0.14, -0.56), (252, 238, 10),  "CANONICAL"),
     ("colin",       "COLIN",    (-0.64, 0.16), (60, 255, 140),  "HARDWARE"),
-    ("neuro",       "NEURO",    (-0.54, 0.56), (80, 140, 255),  "CANONICAL"),
+    ("neuro",       "NEUROMANCER",    (-0.54, 0.56), (80, 140, 255),  "CANONICAL"),
     ("dixie",       "DIXIE",    (0.68, 0.42),  (0, 255, 190),   "CANONICAL"),
     ("gentry",      "GENTRY",   (0.18, 0.84),  (200, 80, 255),  "CANONICAL"),
     ("antechamber", "CONCLAVE", (-0.24, -0.85), (255, 42, 109), "QUARANTINED"),
