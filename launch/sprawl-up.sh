@@ -16,6 +16,7 @@ else
   for i in $(seq 1 60); do curl -s -m 2 "$URL/v1/models" >/dev/null 2>&1 && break; sleep 1; done
   curl -s -m 2 "$URL/v1/models" | jq -r '.data[0].id' || { echo "core failed to come up; see /tmp/sprawl-core.log"; exit 1; }
 fi
+if pgrep -f "sprawl_v9_test.py" >/dev/null; then echo "cockpit already running — not starting another"; exit 0; fi
 echo "launching cockpit"
 exec env SPRAWL_CORE_URL=$URL/v1/chat/completions SPRAWL_LOC=Omen SPRAWL_MAIN=lib \
   python3 "$SPRAWL/prototype/sprawl_v9_test.py"
