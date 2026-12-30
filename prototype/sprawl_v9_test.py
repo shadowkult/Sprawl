@@ -1171,8 +1171,9 @@ class Bridge(tk.Tk):
             self._rail_add(pid, label, rgb, status)
 
         # --- left column: dialog (transcript + entry) ---
-        left = tk.Frame(body, bg=NC_BG)
-        left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 6))
+        left = tk.Frame(body, bg=NC_BG, width=560)
+        left.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 6))
+        left.pack_propagate(False)  # crisp dual-screen split: fixed dialog column
         tk.Label(left, text="TRANSCRIPT", bg=NC_BG, fg=NC_YELLOW,
                  font=("Consolas", 9, "bold")).pack(anchor="w", pady=(2, 4))
         self.chat = tk.Text(left, bg=NC_PANEL, fg=NC_WHITE, wrap=tk.WORD,
