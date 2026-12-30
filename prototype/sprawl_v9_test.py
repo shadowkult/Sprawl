@@ -1802,6 +1802,12 @@ class Bridge(tk.Tk):
         self.after(15000, self._tick_hr)
 
     # ---------- command line ----------
+    CHAIR_ALIASES = {"lib": "lib", "librarian": "lib", "watson": "watson",
+                     "jack": "jack", "chrome": "gentry", "gentry": "gentry",
+                     "winter": "winter", "wintermute": "winter",
+                     "neuro": "neuro", "neuromancer": "neuro",
+                     "colin": "colin", "dixie": "dixie"}
+
     DOORS = ["/help", "/msg", "/kick", "/vault", "/links", "/bridge", "/correct",
              "/drift", "/ast", "/accent", "/status", "/summon", "/freeze", "/who", "/rigstat",
              "/lattice", "/rigstat", "/checkpatch", "/correlate"]
@@ -2043,6 +2049,10 @@ class Bridge(tk.Tk):
             self.chat.config(state=tk.DISABLED)
         else:
             self.say("SCULPTOR", raw, "sculptor")
+            words = set(re.findall(r"[a-z]+", low))
+            hit = next((CHAIR_ALIASES[w] for w in words if w in CHAIR_ALIASES), None)
+            if hit and hit != self.council_active:
+                self._summon(hit)
             self._speak_to_active(raw)
 
 
