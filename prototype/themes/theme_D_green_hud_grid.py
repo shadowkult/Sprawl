@@ -12,7 +12,7 @@ class Mock(tk.Tk):
         top = tk.Frame(self, bg=BG); top.pack(fill=tk.X, padx=8, pady=6)
         for t in ("CORE 127.0.0.1:11435", "BRIDGE", "COLIN", "16:02"):
             tk.Label(top, text=t, bg=BG, fg=ACC, font=("Consolas", 9, "bold")).pack(side=tk.LEFT, padx=8)
-                grid = tk.Frame(self, bg=BG); grid.pack(fill=tk.BOTH, expand=True, padx=8, pady=4)
+        grid = tk.Frame(self, bg=BG); grid.pack(fill=tk.BOTH, expand=True, padx=8, pady=4)
         for r in range(2):
             for c in range(3):
                 p = tk.Frame(grid, bg=PANEL, bd=1, relief=tk.SOLID)
