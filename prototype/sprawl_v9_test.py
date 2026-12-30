@@ -1396,6 +1396,22 @@ class Bridge(tk.Tk):
         self._receipt("colin_link", "dispatched")
         self.say("SYSTEM", "Colin link dispatched (/msg).", "system")
 
+    def _bridge_up(self):
+        import subprocess
+        r = subprocess.run(["bash", os.path.expanduser("~/Sprawl/launch/sprawl-bridge-up.sh")],
+                             capture_output=True, text=True)
+        out = (r.stdout + r.stderr).strip().splitlines()
+        tail = out[-1] if out else "no output"
+        self.say("SYSTEM", "bridge up: " + tail + (" (rc=%d)" % r.returncode if r.returncode else ""), "system")
+        self._receipt("bridge_up", "ok" if r.returncode == 0 else "fail")
+        self._bridge_test()
+
+    def _bridge_down(self):
+        import subprocess
+        subprocess.run(["bash", os.path.expanduser("~/Sprawl/launch/sprawl-bridge-down.sh")])
+        self.say("SYSTEM", "bridge down sent", "system")
+        self._receipt("bridge_down", "ok")
+
     def _bridge_test(self):
         try:
             with urllib.request.urlopen(BRIDGE_URL + "/status", timeout=2) as r:
@@ -1847,7 +1863,13 @@ class Bridge(tk.Tk):
                     self.say("WATSON", "No grounded record of that.", "watson")
         elif low == "/bridge" or low.startswith("/bridge "):
             self.say("SCULPTOR", raw, "sculptor")
-            self._bridge_test()
+            arg = raw.split(None, 1)[1].strip().lower() if " " in raw else ""
+            if arg == "up":
+                self._bridge_up()
+            elif arg == "down":
+                self._bridge_down()
+            else:
+                self._bridge_test()
         elif low == "/correct":
             self.say("SCULPTOR", raw, "sculptor")
             self.say("WATSON", "usage: /correct <text> — hash-chained correction to the active chair card", "watson")
