@@ -33,6 +33,6 @@ class Mock(tk.Tk):
         bot = tk.Frame(self, bg=BG); bot.pack(fill=tk.X, padx=8, pady=6)
         for t in ("ROLODEX", "LIBRARIAN", "WATSON", "JACK", "TRANSMIT", "COPY"):
             tk.Button(bot, text=t, bg=PANEL, fg=ACC, relief=tk.RAISED, bd=2, font=("Consolas", 9, "bold"), padx=10).pack(side=tk.LEFT, padx=4)
-                for w in bot.winfo_children(): w.config(relief=tk.RIDGE, bd=3)
+            for w in bot.winfo_children(): w.config(relief=tk.RIDGE, bd=3)
 
 Mock().mainloop()
