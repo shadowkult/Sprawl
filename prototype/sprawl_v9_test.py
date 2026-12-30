@@ -1158,8 +1158,9 @@ class Bridge(tk.Tk):
                 w.bind("<Button-1>", lambda _e, p=pid: self._summon(p))
             self.rail_rows[pid] = (row, name, stat)
 
-        self.disk = tk.Canvas(body, bg=NC_BG, highlightthickness=0, width=680, height=680)
-        self.disk.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.disk = tk.Canvas(body, bg=NC_BG, highlightthickness=0, width=440, height=440)
+        self.disk.pack(side=tk.LEFT, fill=tk.BOTH, expand=False)
+        self.disk.pack_propagate(False)
         self.disk.bind("<ButtonPress-1>", self._press)
         self.disk.bind("<B1-Motion>", self._motion)
         self.disk.bind("<ButtonRelease-1>", self._release)
@@ -1195,7 +1196,8 @@ class Bridge(tk.Tk):
                         ("DIAG", self._diag),
                         ("CORE UP", self._core_up),
                         ("CORE DOWN", self._core_down),
-                        ("PUSH", self._push_seat)):
+                        ("PUSH", self._push_seat),
+                        ("ROLODEX", self._rolodex)):
             tk.Button(hud, text=txt, command=fn,
                       bg="#0a2a3d", fg="#9be8ff", relief=tk.RAISED, bd=2,
                       font=("Consolas", 9, "bold"), padx=8, pady=1
@@ -1795,6 +1797,30 @@ class Bridge(tk.Tk):
         self.after(15000, self._tick_hr)
 
     # ---------- command line ----------
+    DOORS = ["/help", "/msg", "/kick", "/vault", "/links", "/bridge", "/correct",
+             "/drift", "/ast", "/accent", "/status", "/summon", "/freeze", "/who",
+             "/lattice", "/rigstat", "/checkpatch", "/correlate"]
+
+    def _rolodex(self):
+        top = tk.Toplevel(self)
+        top.title("DOOR ROLODEX")
+        top.configure(bg=NC_BG)
+        ent = tk.Entry(top, bg=NC_PANEL, fg=NC_WHITE, insertbackground=NC_YELLOW,
+                       font=("Consolas", 11))
+        ent.pack(fill=tk.X, padx=8, pady=8)
+        lst = tk.Listbox(top, bg=NC_PANEL, fg=NC_WHITE, font=("Consolas", 11),
+                         width=40, height=14)
+        lst.pack(fill=tk.BOTH, expand=True, padx=8, pady=(0, 8))
+        def refresh(*_):
+            q = ent.get().lower()
+            lst.delete(0, tk.END)
+            for d in self.DOORS:
+                if q in d:
+                    lst.insert(tk.END, d)
+        ent.bind("<KeyRelease>", refresh)
+        refresh()
+        self._receipt("rolodex", "opened")
+
     def _enter_trace(self, event=None):
         try:
             with open("/tmp/enter_trace.log", "a") as f:
