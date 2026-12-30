@@ -1137,6 +1137,8 @@ class Bridge(tk.Tk):
                  font=("Consolas", 9, "bold")).pack(anchor="w", pady=(0, 4))
         self.rail_rows = {}
         for pid, label, _u, rgb, status in COUNCIL:
+            if status == "QUARANTINED":
+                continue  # quarantined seat stays off the roster rail; ring marker remains as the containment visual
             row = tk.Frame(rail, bg="#0a0a10", cursor="hand2")
             row.pack(fill=tk.X, pady=1, ipady=2, padx=1)
             col = "#%02x%02x%02x" % rgb
