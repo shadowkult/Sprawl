@@ -1845,6 +1845,9 @@ class Bridge(tk.Tk):
                     self.say("WATSON", rag.strip(), "watson")
                 else:
                     self.say("WATSON", "No grounded record of that.", "watson")
+        elif low == "/bridge" or low.startswith("/bridge "):
+            self.say("SCULPTOR", raw, "sculptor")
+            self._bridge_test()
         elif low == "/correct":
             self.say("SCULPTOR", raw, "sculptor")
             self.say("WATSON", "usage: /correct <text> — hash-chained correction to the active chair card", "watson")
