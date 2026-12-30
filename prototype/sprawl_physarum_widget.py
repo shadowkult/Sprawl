@@ -41,6 +41,9 @@ class Widget(tk.Tk):
         self.geometry("520x520")
         self.configure(bg="#0b0d12")
         self.cv = tk.Canvas(self, bg="#0b0d12", highlightthickness=0)
+        self.lbl_foot = tk.Label(self, bg="#0b0d12", fg="#565b66", font=("Consolas", 9),
+                                 text="receipts seen: 0")
+        self.lbl_foot.pack(side=tk.BOTTOM, fill=tk.X)
         self.cv.pack(fill=tk.BOTH, expand=True)
         self.after(1000, self.tick)
 
@@ -65,8 +68,7 @@ class Widget(tk.Tk):
             self.cv.create_text(x, y - rad - 10, text=n.upper(), fill="#9aa3b2",
                                 font=("Consolas", 8))
         total = sum(w.values())
-        self.cv.create_text(260, 498, anchor="center", text=f"receipts seen: {int(total)}  ·  tubes thicken with traffic, thin when quiet",
-                            fill="#565b66", font=("Consolas", 9))
+        self.lbl_foot.config(text=f"receipts seen: {int(total)}  ·  tubes thicken with traffic, thin when quiet")
         self.after(1000, self.tick)
 
 if __name__ == "__main__":
