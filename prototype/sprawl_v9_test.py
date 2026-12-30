@@ -1823,6 +1823,16 @@ class Bridge(tk.Tk):
                 if q in d:
                     lst.insert(tk.END, d)
         ent.bind("<KeyRelease>", refresh)
+        def run_selected(_e=None):
+            sel = lst.curselection()
+            if not sel:
+                return
+            cmd = lst.get(sel[0])
+            self.cmd.delete(0, tk.END)
+            self.cmd.insert(0, cmd)
+            top.destroy()
+            self._transmit()
+        lst.bind("<Double-Button-1>", run_selected)
         refresh()
         self._receipt("rolodex", "opened")
 
@@ -1838,6 +1848,8 @@ class Bridge(tk.Tk):
         except Exception:
             out.append("core metrics: unreachable")
         out.append("last_reply: %s" % getattr(self, "_last_reply", "none yet"))
+        if not any(l.startswith("llamacpp") for l in out):
+            out.append("note: /metrics off on the core — showing client-side last reply only")
         self.say("WATSON", "[RIGSTAT // DETERMINISTIC]\n" + "\n".join(out), "watson")
         self._receipt("rigstat", "ok")
 
