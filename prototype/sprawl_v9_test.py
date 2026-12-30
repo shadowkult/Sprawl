@@ -1213,7 +1213,7 @@ class Bridge(tk.Tk):
                             highlightcolor=NC_YELLOW)
         self.cmd.pack(side=tk.LEFT, fill=tk.X, expand=True, ipady=7)
         self.cmd.bind("<Return>", self._transmit)
-        self.bind_all("<Return>", self._transmit)  # Enter works regardless of which button last had focus
+        self.bind_all("<Return>", self._enter_trace)  # Enter works regardless of which button last had focus
         tk.Button(bottom, text="COPY ⧉", command=self._copy_transcript,
                   bg="#0a2a3d", fg="#9be8ff", relief=tk.RAISED,
                   bd=2, activebackground="#0f4258", activeforeground="#e6fbff",
@@ -1793,6 +1793,14 @@ class Bridge(tk.Tk):
         self.after(15000, self._tick_hr)
 
     # ---------- command line ----------
+    def _enter_trace(self, event=None):
+        try:
+            with open("/tmp/enter_trace.log", "a") as f:
+                f.write("%s focus=%s raw=%r\n" % (time.strftime("%H:%M:%S"), self.focus_get(), self.cmd.get()[:40]))
+        except Exception:
+            pass
+        return self._transmit(event)
+
     def _transmit(self, event=None):
         raw = self.cmd.get().strip()
         if not raw:
