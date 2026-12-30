@@ -1148,8 +1148,18 @@ class Bridge(tk.Tk):
         right = tk.Frame(body, bg=NC_BG, width=300)
         right.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
         right.pack_propagate(False)
+        self.disk = tk.Canvas(right, bg=NC_BG, highlightthickness=0, width=250, height=250)
+        self.disk.pack(pady=(0, 4))
+        self.disk.pack_propagate(False)
+        self.disk.bind("<ButtonPress-1>", self._press)
+        self.disk.bind("<B1-Motion>", self._motion)
+        self.disk.bind("<ButtonRelease-1>", self._release)
+        self.disk.bind("<Configure>", self._on_resize)
+        self._photo = None
+        self.ecg = tk.Canvas(right, bg="#0b0d12", highlightthickness=0, width=250, height=26)
+        self.ecg.pack(fill=tk.X, pady=(2, 6))
         tk.Label(right, text="COUNCIL", bg=NC_BG, fg=NC_YELLOW,
-                 font=("Consolas", 9, "bold")).pack(anchor="w", pady=(0, 4))
+                 font=("Consolas", 8, "bold")).pack(anchor="w", pady=(0, 2))
         self.rail_rows = {}
         self._usage = {pid: 0 for pid, *_ in COUNCIL}
         rail = tk.Frame(right, bg=NC_BG)
@@ -1159,17 +1169,6 @@ class Bridge(tk.Tk):
             if status == "QUARANTINED":
                 continue
             self._rail_add(pid, label, rgb, status)
-
-        self.disk = tk.Canvas(right, bg=NC_BG, highlightthickness=0, width=300, height=300)
-        self.disk.pack(pady=(6, 0))
-        self.disk.pack_propagate(False)
-        self.disk.bind("<ButtonPress-1>", self._press)
-        self.disk.bind("<B1-Motion>", self._motion)
-        self.disk.bind("<ButtonRelease-1>", self._release)
-        self.disk.bind("<Configure>", self._on_resize)
-        self._photo = None
-        self.ecg = tk.Canvas(right, bg="#0b0d12", highlightthickness=0, width=300, height=40)
-        self.ecg.pack(fill=tk.X, pady=(4, 0))
 
         # --- left column: dialog (transcript + entry) ---
         left = tk.Frame(body, bg=NC_BG)
@@ -1862,14 +1861,14 @@ class Bridge(tk.Tk):
     def _rail_add(self, pid, label, rgb, status):
         rail = self._rail_container
         row = tk.Frame(rail, bg="#0a0a10", cursor="hand2")
-        row.pack(fill=tk.X, pady=1, ipady=2, padx=1)
+        row.pack(fill=tk.X, pady=0, ipady=1, padx=1)
         col = "#%02x%02x%02x" % rgb
         inside = tk.Frame(row, bg="#0a0a10")
         inside.pack(fill=tk.X, padx=6, pady=1)
         dot = tk.Label(inside, text="●", bg="#0a0a10", fg=col, font=("Consolas", 8))
         dot.pack(side=tk.LEFT)
         name = tk.Label(inside, text=label, bg="#0a0a10", fg="#c8d6e5",
-                        font=("Consolas", 9, "bold"))
+                        font=("Consolas", 8, "bold"))
         name.pack(side=tk.LEFT, padx=(4, 0))
         stat = tk.Label(row, text=status, bg="#0a0a10", fg="#565b66",
                         font=("Consolas", 7))
@@ -1914,16 +1913,16 @@ class Bridge(tk.Tk):
         c.delete("all")
         hr, age = self._hr
         online = hr is not None and (age is None or age < 600)
-        w = 300
+        w = 250
         if not online:
-            c.create_line(0, 20, w, 20, fill="#22242e", width=2)  # flat line = Colin offline
+            c.create_line(0, 13, w, 13, fill="#22242e", width=2)  # flat line = Colin offline
         else:
             import math as _m
             pts = []
             t = (time.time() * 2.2) % 1.0
             for x in range(0, w, 2):
                 u = (x / w + t) % 1.0
-                y = 20 - 10 * _m.exp(-((u - 0.5) ** 2) / 0.004) * _m.sin(u * 40)
+                y = 13 - 7 * _m.exp(-((u - 0.5) ** 2) / 0.004) * _m.sin(u * 40)
                 pts += [x, y]
             c.create_line(*pts, fill=NC_RED, width=2)
         c.create_text(4, 6, anchor="w", text="ECG", fill="#565b66", font=("Consolas", 7))
