@@ -20,3 +20,5 @@ if pgrep -f "sprawl_v9_test.py" >/dev/null; then echo "cockpit already running â
 echo "launching cockpit"
 exec env SPRAWL_CORE_URL=$URL/v1/chat/completions SPRAWL_LOC=Omen SPRAWL_MAIN=lib \
   python3 "$SPRAWL/prototype/sprawl_v9_test.py"
+
+exit 0  # launcher exits cleanly after nohup-ing the cockpit (avoids KDE crashed warning)
