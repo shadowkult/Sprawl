@@ -572,6 +572,8 @@ def handle_local_command(cmd_text: str) -> Optional[str]:
             "║ /audit         │ Enforces executable bits across ~/sovereign_rig/bin.          ║\n"
             "║ /patches       │ Lists pending unified diffs in the Patch Bay.                 ║\n"
             "║ /clear         │ Flushes active dialogue context.                              ║\n"
+            "║ /freeze        │ Pause/resume the radar ring animation.                        ║\n"
+            "║ /who           │ Active chair, history length, receipt count.                  ║\n"
             "║ /drift         │ Wintermute's persona drift radar (alert ≥ 10%).               ║\n"
             "║ /drift accept  │ Re-baseline the drift radar after a conscious codex edit.     ║\n"
             "║ /accent        │ The exclusive club: accent-lock state, TTL, rotation age.     ║\n"
@@ -1610,6 +1612,7 @@ class SprawlSlickApp:
     def __init__(self, root: Any):
         self.root = root
         self.current_persona = "jack"
+        self.ring_frozen = False  # v10: /freeze door pauses the radar ring
         self.conversation_history: List[Dict[str, str]] = []
         self.token_queue = queue.Queue()
         self.is_streaming = False
@@ -2190,6 +2193,8 @@ class SprawlSlickApp:
             self.sidecar_text.config(state=tk.DISABLED)
 
     def _draw_poincare_radar(self):
+        if getattr(self, "ring_frozen", False):
+            return  # v10 /freeze: ring paused
         c = self.radar_canvas
         c.delete("all")
         w = c.winfo_width() or 390
@@ -2528,13 +2533,25 @@ class SprawlSlickApp:
         worker thread, marshal the result back onto the main loop."""
         self._append_message("user", raw_text)
         self._append_message("watson", f"[*] Dispatching `{raw_text.strip()}` to the deterministic worker bay (GUI stays live)...")
-        def worker():
-            try:
-                res = handle_local_command(raw_text)
-            except Exception as e:
-                res = f"[!] Worker fault: {e}"
-            self.root.after(0, self._append_message, "watson", res or "[*] Command completed (no output).")
-        threading.Thread(target=worker, daemon=True).start()
+        cmd = raw_text.strip().lower()
+        if cmd == "/who":
+            res = (f"**[WHO]** active chair: {self.current_persona} | "
+                   f"history: {len(self.conversation_history)} msgs | "
+                   f"tokens: {getattr(self, 'token_count', 0)} | "
+                   f"receipts: {self._receipt_count()}")
+        elif cmd == "/freeze":
+            self.ring_frozen = not getattr(self, "ring_frozen", False)
+            res = f"**[FREEZE]** ring {'PAUSED' if self.ring_frozen else 'RESUMED'}."
+            if not self.ring_frozen and self.active_channel == "shape":
+                self._draw_poincare_radar()
+        else:
+            def worker():
+                try:
+                    res = handle_local_command(raw_text)
+                except Exception as e:
+                    res = f"[!] Worker fault: {e}"
+                self.root.after(0, self._append_message, "watson", res or "[*] Command completed (no output).")
+            threading.Thread(target=worker, daemon=True).start()
 
     def _handle_sh_command(self, raw_text: str):
         """Rung 3.7: Two-Key Shell Door. The runway never executes on a
@@ -2677,6 +2694,19 @@ class SprawlSlickApp:
 
         if self.active_channel == "shape":
             self._draw_poincare_radar()
+
+    def _receipt_count(self) -> str:
+        """v10 /who: honest receipt count from the wrist ledger; 'n/a' if absent."""
+        for p in [os.path.expanduser("~/sovereign_rig/wrist_link_ledger.jsonl"),
+                  os.path.expanduser("~/wrist_link_ledger.jsonl"),
+                  os.path.expanduser("~/sovereign_rig/bin/wrist_link_ledger.jsonl")]:
+            if os.path.exists(p):
+                try:
+                    with open(p, "r", encoding="utf-8", errors="replace") as fh:
+                        return str(sum(1 for _ in fh))
+                except Exception:
+                    return "unreadable"
+        return "n/a (no ledger)"
 
     def clear_conversation(self):
         self.conversation_history.clear()
