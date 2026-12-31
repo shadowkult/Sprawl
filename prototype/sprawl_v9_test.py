@@ -1186,27 +1186,6 @@ class Bridge(tk.Tk):
                          ("dim", "#565b66"), ("system", NC_RED)):
             self.chat.tag_configure(tag, foreground=col)
 
-        entry_box = tk.Frame(left, bg=NC_BG)
-        entry_box.pack(fill=tk.X, pady=(6, 0))
-        for txt, fn in (("COLIN LINK", self._colin_link),
-                        ("BRIDGE TEST", self._bridge_test),
-                        ("DIAG", self._diag),
-                        ("PUSH PERSONAS", self._push_personas),
-                        ("PUSH CODEX", self._push_codex)):
-            tk.Button(entry_box, text=txt, command=fn, bg="#0a2a3d", fg="#9be8ff",
-                      relief=tk.RAISED, bd=2, font=("Consolas", 8, "bold"),
-                      padx=6, pady=1).pack(side=tk.LEFT, padx=(0, 4))
-        self.lbl_tokens = tk.Label(entry_box, text="TOKENS —", bg=NC_BG, fg="#565b66",
-                                   font=("Consolas", 8, "bold"))
-        self.lbl_tokens.pack(side=tk.RIGHT)
-        self.cmd = tk.Text(entry_box, bg=NC_PANEL, fg=NC_WHITE, relief=tk.FLAT,
-                           insertbackground=NC_YELLOW, font=("Consolas", 12),
-                           highlightthickness=1, highlightbackground="#8a7410",
-                           highlightcolor=NC_YELLOW, height=2, wrap=tk.WORD)
-        self.cmd.pack(fill=tk.X, pady=(4, 0))
-        self.cmd.bind("<Return>", self._transmit)
-        self.bind_all("<Return>", self._enter_trace)
-
         # --- bottom: rolodex + chairs + transmit/copy + receipt ---
         bottom = tk.Frame(self, bg=NC_BG)
         bottom.pack(fill=tk.X, padx=10, pady=(2, 10))
@@ -1228,6 +1207,28 @@ class Bridge(tk.Tk):
         self.lbl_receipt = tk.Label(bottom, text="receipt: —", bg=NC_BG, fg="#565b66",
                                     font=("Consolas", 9))
         self.lbl_receipt.pack(side=tk.RIGHT, padx=10)
+
+        entry_box = tk.Frame(bottom, bg=NC_BG)
+        entry_box.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8), pady=2)
+        for txt, fn in (("COLIN LINK", self._colin_link),
+                        ("BRIDGE TEST", self._bridge_test),
+                        ("DIAG", self._diag),
+                        ("PUSH PERSONAS", self._push_personas),
+                        ("PUSH CODEX", self._push_codex)):
+            tk.Button(entry_box, text=txt, command=fn, bg="#0a2a3d", fg="#9be8ff",
+                      relief=tk.RAISED, bd=2, font=("Consolas", 8, "bold"),
+                      padx=6, pady=1).pack(side=tk.LEFT, padx=(0, 4))
+        self.lbl_tokens = tk.Label(entry_box, text="TOKENS —", bg=NC_BG, fg="#565b66",
+                                   font=("Consolas", 8, "bold"))
+        self.lbl_tokens.pack(side=tk.RIGHT)
+        self.cmd = tk.Text(entry_box, bg=NC_PANEL, fg=NC_WHITE, relief=tk.FLAT,
+                           insertbackground=NC_YELLOW, font=("Consolas", 12),
+                           highlightthickness=1, highlightbackground="#8a7410",
+                           highlightcolor=NC_YELLOW, height=2, wrap=tk.WORD)
+        self.cmd.pack(fill=tk.X, pady=(4, 0))
+        self.cmd.bind("<Return>", self._transmit)
+        self.bind_all("<Return>", self._enter_trace)
+
 
         self.view = ((1.0, 0.0), (0.0, 0.0))
         self.hit = {}
