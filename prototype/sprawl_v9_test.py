@@ -1134,46 +1134,9 @@ class Bridge(tk.Tk):
         body = tk.Frame(self, bg=NC_BG)
         body.pack(fill=tk.BOTH, expand=True, padx=10, pady=2)
 
-        # --- row 2: core + physarum launcher ---
-        row2 = tk.Frame(self, bg=NC_BG)
-        row2.pack(fill=tk.X, padx=10, pady=(0, 2))
-        for txt, fn in (("CORE UP", self._core_up),
-                        ("CORE DOWN", self._core_down),
-                        ("PHYSARUM NETWORK", self._physarum)):
-            tk.Button(row2, text=txt, command=fn, bg="#0a2a3d", fg="#9be8ff",
-                      relief=tk.RAISED, bd=2, font=("Consolas", 9, "bold"),
-                      padx=10, pady=1).pack(side=tk.LEFT, padx=(0, 6))
-
-        # --- right column: roster (usage-sorted) + ring (upper right) + ECG line ---
-        right = tk.Frame(body, bg=NC_BG, width=300)
-        right.pack(side=tk.RIGHT, fill=tk.Y, padx=(6, 0))
-        right.pack_propagate(False)
-        self.disk = tk.Canvas(right, bg=NC_BG, highlightthickness=0, width=250, height=250)
-        self.disk.pack(pady=(0, 4))
-        self.disk.pack_propagate(False)
-        self.disk.bind("<ButtonPress-1>", self._press)
-        self.disk.bind("<B1-Motion>", self._motion)
-        self.disk.bind("<ButtonRelease-1>", self._release)
-        self.disk.bind("<Configure>", self._on_resize)
-        self._photo = None
-        self.ecg = tk.Canvas(right, bg="#0b0d12", highlightthickness=0, width=250, height=26)
-        self.ecg.pack(fill=tk.X, pady=(2, 6))
-        tk.Label(right, text="COUNCIL", bg=NC_BG, fg=NC_YELLOW,
-                 font=("Consolas", 8, "bold")).pack(anchor="w", pady=(0, 2))
-        self.rail_rows = {}
-        self._usage = {pid: 0 for pid, *_ in COUNCIL}
-        rail = tk.Frame(right, bg=NC_BG)
-        rail.pack(fill=tk.X)
-        self._rail_container = rail
-        for pid, label, _u, rgb, status in COUNCIL:
-            if status == "QUARANTINED":
-                continue
-            self._rail_add(pid, label, rgb, status)
-
-        # --- left column: dialog (transcript + entry) ---
-        left = tk.Frame(body, bg=NC_BG, width=560)
-        left.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 6))
-        left.pack_propagate(False)  # crisp dual-screen split: fixed dialog column
+        # --- three columns: transcript 45% | council 26% | right 27% (ring over roster) ---
+        left = tk.Frame(body, bg=NC_BG)
+        left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 6))
         tk.Label(left, text="TRANSCRIPT", bg=NC_BG, fg=NC_YELLOW,
                  font=("Consolas", 9, "bold")).pack(anchor="w", pady=(2, 4))
         self.chat = tk.Text(left, bg=NC_PANEL, fg=NC_WHITE, wrap=tk.WORD,
@@ -1186,49 +1149,81 @@ class Bridge(tk.Tk):
                          ("dim", "#565b66"), ("system", NC_RED)):
             self.chat.tag_configure(tag, foreground=col)
 
-        # --- bottom: rolodex + chairs + transmit/copy + receipt ---
+        mid = tk.Frame(body, bg=NC_BG, width=300)
+        mid.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 6))
+        mid.pack_propagate(False)
+        tk.Label(mid, text="COUNCIL", bg=NC_BG, fg=NC_YELLOW,
+                 font=("Consolas", 9, "bold")).pack(anchor="w", pady=(2, 4))
+
+        right = tk.Frame(body, bg=NC_BG, width=340)
+        right.pack(side=tk.RIGHT, fill=tk.Y)
+        right.pack_propagate(False)
+        self.disk = tk.Canvas(right, bg=NC_BG, highlightthickness=0, width=250, height=250)
+        self.disk.pack(pady=(0, 4))
+        self.disk.pack_propagate(False)
+        self.disk.bind("<ButtonPress-1>", self._press)
+        self.disk.bind("<B1-Motion>", self._motion)
+        self.disk.bind("<ButtonRelease-1>", self._release)
+        self.disk.bind("<Configure>", self._on_resize)
+        self._photo = None
+        self.ecg = tk.Canvas(right, bg="#0b0d12", highlightthickness=0, width=250, height=26)
+        self.ecg.pack(fill=tk.X, pady=(2, 6))
+        self.rail_rows = {}
+        self._usage = {pid: 0 for pid, *_ in COUNCIL}
+        rail = tk.Frame(right, bg=NC_BG)
+        rail.pack(fill=tk.X)
+        self._rail_container = rail
+        for pid, label, _u, rgb, status in COUNCIL:
+            if status == "QUARANTINED":
+                continue
+            self._rail_add(pid, label, rgb, status)
+        tk.Label(right, text="ROLODEX | LIBRARIAN | WATSON | JACK", bg=NC_BG,
+                 fg="#ff2d6f", font=("Consolas", 8, "bold")).pack(anchor="w", pady=(4, 0))
+
+        # --- bottom strip: button rows left, 2-line entry center, receipt+transmit+copy right ---
         bottom = tk.Frame(self, bg=NC_BG)
         bottom.pack(fill=tk.X, padx=10, pady=(2, 10))
-        for txt, fn in (("ROLODEX", self._rolodex),
+        btns = tk.Frame(bottom, bg=NC_BG)
+        btns.pack(side=tk.LEFT, padx=(0, 8))
+        row_a = tk.Frame(btns, bg=NC_BG); row_a.pack(anchor="w")
+        for txt, fn in (("COLIN LINK", self._colin_link), ("BRIDGE TEST", self._bridge_test),
+                        ("DIAG", self._diag), ("PUSH PERSONAS", self._push_personas),
+                        ("PUSH CODEX", self._push_codex)):
+            tk.Button(row_a, text=txt, command=fn, bg="#0a2a3d", fg="#9be8ff",
+                      relief=tk.RAISED, bd=2, font=("Consolas", 8, "bold"),
+                      padx=6, pady=1).pack(side=tk.LEFT, padx=(0, 4))
+        row_b = tk.Frame(btns, bg=NC_BG); row_b.pack(anchor="w", pady=(2, 0))
+        for txt, fn in (("CORE UP", self._core_up), ("CORE DOWN", self._core_down),
+                        ("PHYSARUM NETWORK", self._physarum), ("ROLODEX", self._rolodex),
                         ("LIBRARIAN", lambda: self._summon("lib")),
                         ("WATSON", lambda: self._summon("watson")),
                         ("JACK", lambda: self._summon("jack"))):
-            tk.Button(bottom, text=txt, command=fn, bg="#1c1a06", fg=NC_YELLOW,
-                      relief=tk.RAISED, bd=2, font=("Consolas", 9, "bold"),
-                      padx=10, pady=2).pack(side=tk.LEFT, padx=(0, 6))
-        tk.Button(bottom, text="COPY ⧉", command=self._copy_transcript,
-                  bg="#0a2a3d", fg="#9be8ff", relief=tk.RAISED, bd=2,
-                  font=("Consolas", 10, "bold"), padx=10, pady=2
-                  ).pack(side=tk.RIGHT, padx=(8, 0))
-        tk.Button(bottom, text="TRANSMIT ↵", command=self._transmit,
-                  bg="#3d3606", fg=NC_YELLOW, relief=tk.RAISED, bd=2,
-                  font=("Consolas", 10, "bold"), padx=14, pady=2
-                  ).pack(side=tk.RIGHT, padx=(8, 0))
-        self.lbl_receipt = tk.Label(bottom, text="receipt: —", bg=NC_BG, fg="#565b66",
-                                    font=("Consolas", 9))
-        self.lbl_receipt.pack(side=tk.RIGHT, padx=10)
-
-        entry_box = tk.Frame(bottom, bg=NC_BG)
-        entry_box.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8), pady=2)
-        for txt, fn in (("COLIN LINK", self._colin_link),
-                        ("BRIDGE TEST", self._bridge_test),
-                        ("DIAG", self._diag),
-                        ("PUSH PERSONAS", self._push_personas),
-                        ("PUSH CODEX", self._push_codex)):
-            tk.Button(entry_box, text=txt, command=fn, bg="#0a2a3d", fg="#9be8ff",
+            tk.Button(row_b, text=txt, command=fn, bg="#1c1a06", fg=NC_YELLOW,
                       relief=tk.RAISED, bd=2, font=("Consolas", 8, "bold"),
                       padx=6, pady=1).pack(side=tk.LEFT, padx=(0, 4))
+        entry_box = tk.Frame(bottom, bg=NC_BG)
+        entry_box.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=(0, 8), pady=2)
         self.lbl_tokens = tk.Label(entry_box, text="TOKENS —", bg=NC_BG, fg="#565b66",
                                    font=("Consolas", 8, "bold"))
-        self.lbl_tokens.pack(side=tk.RIGHT)
+        self.lbl_tokens.pack(anchor="e")
         self.cmd = tk.Text(entry_box, bg=NC_PANEL, fg=NC_WHITE, relief=tk.FLAT,
                            insertbackground=NC_YELLOW, font=("Consolas", 12),
                            highlightthickness=1, highlightbackground="#8a7410",
                            highlightcolor=NC_YELLOW, height=2, wrap=tk.WORD)
-        self.cmd.pack(fill=tk.X, pady=(4, 0))
+        self.cmd.pack(fill=tk.BOTH, expand=True)
         self.cmd.bind("<Return>", self._transmit)
         self.bind_all("<Return>", self._enter_trace)
-
+        self.lbl_receipt = tk.Label(bottom, text="receipt: —", bg=NC_BG, fg="#565b66",
+                                    font=("Consolas", 9))
+        self.lbl_receipt.pack(side=tk.RIGHT, padx=6)
+        tk.Button(bottom, text="COPY ⧉", command=self._copy_transcript,
+                  bg="#0a2a3d", fg="#9be8ff", relief=tk.RAISED, bd=2,
+                  font=("Consolas", 10, "bold"), padx=10, pady=2
+                  ).pack(side=tk.RIGHT, padx=(4, 0))
+        tk.Button(bottom, text="TRANSMIT ↵", command=self._transmit,
+                  bg="#3d3606", fg=NC_YELLOW, relief=tk.RAISED, bd=2,
+                  font=("Consolas", 10, "bold"), padx=14, pady=2
+                  ).pack(side=tk.RIGHT, padx=(4, 0))
 
         self.view = ((1.0, 0.0), (0.0, 0.0))
         self.hit = {}
