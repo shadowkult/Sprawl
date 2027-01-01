@@ -33,12 +33,45 @@ def ask(core, name, card, history):
     with urllib.request.urlopen(req, timeout=60) as r:
         return json.load(r)["choices"][0]["message"]["content"]
 
+HEDGES = ("maybe", "perhaps", "might", "i think", "sort of", "kind of", "arguably")
+
+def drift_report(ledger):
+    import re
+    per = {}
+    with open(ledger) as f:
+        for line in f:
+            if not line.strip():
+                continue
+            r = json.loads(line)
+            if r["event"] != "exchange":
+                continue
+            d = per.setdefault(r["detail"]["name"], {"n": 0, "chars": 0, "questions": 0, "hedges": 0})
+            out = r["detail"]["out"]
+            d["n"] += 1
+            d["chars"] += len(out)
+            d["questions"] += out.count("?")
+            d["hedges"] += sum(out.lower().count(h) for h in HEDGES)
+    print("== twin drift report ==")
+    for name, d in per.items():
+        if not d["n"]:
+            continue
+        avg = d["chars"] / d["n"]
+        q = d["questions"] / d["n"]
+        h = d["hedges"] / d["n"]
+        score = round(100 * (h + 0.5 * q) / (avg / 100 + 1), 1)
+        print(f"{name:8s} n={d['n']:3d} avg_chars={avg:6.0f} q/exch={q:.2f} hedge/exch={h:.2f} drift_score={score}")
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="ben", choices=sorted(CARDS))
     ap.add_argument("--core", default=os.environ.get("SPRAWL_CORE_URL", "http://127.0.0.1:11435/v1/chat/completions"))
     ap.add_argument("--card", default=None)
+    ap.add_argument("--report", action="store_true", help="print drift report from the ledger and exit")
     a = ap.parse_args()
+    ledger = os.path.expanduser("~/.sprawl/twin-ledger.jsonl")
+    if a.report:
+        drift_report(ledger)
+        return
     card = open(a.card).read() if a.card else CARDS[a.name]
     ledger = os.path.expanduser("~/.sprawl/twin-ledger.jsonl")
     os.makedirs(os.path.dirname(ledger), exist_ok=True)
