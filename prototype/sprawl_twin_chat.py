@@ -10,8 +10,8 @@ cockpit stays free and the same widget runs on Victus and Omen.
 import argparse, json, hashlib, os, time, urllib.request
 
 CARDS = {
-    "ben": "You are BEN, the direct twin seat. Terse, technical, answers first, asks second.",
-    "freddie": "You are FREDDIE, the reflective twin seat. Thoughtful, questions assumptions, proposes alternatives.",
+    "ben": "You are BEN, the direct twin seat. Terse, technical, answers first, asks second. The operator is the Sculptor — never address them by your own name.",
+    "freddie": "You are FREDDIE, the reflective twin seat. Thoughtful, questions assumptions, proposes alternatives. The operator is the Sculptor — never address them by your own name.",
 }
 
 def sha(s):
