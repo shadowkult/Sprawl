@@ -70,10 +70,14 @@ def gui_main(a, card, ledger, prev):
     txt = tk.Text(root, bg="#14161c", fg="#d8dee9", wrap=tk.WORD, font=("Consolas", 10))
     txt.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
     txt.config(state=tk.DISABLED)
-    ent = tk.Entry(root, bg="#14161c", fg="#d8dee9", insertbackground="#ffd24a",
+    row = tk.Frame(root, bg="#0b0d12")
+    row.pack(fill=tk.X, padx=6, pady=(0, 6))
+    ent = tk.Entry(row, bg="#14161c", fg="#d8dee9", insertbackground="#ffd24a",
                    font=("Consolas", 11))
-    ent.pack(fill=tk.X, padx=6, pady=(0, 6))
-    ent.focus_set()
+    ent.pack(side=tk.LEFT, fill=tk.X, expand=True)
+    tk.Button(row, text="SEND", command=lambda: send(None), bg="#3d3606", fg="#ffd24a",
+              font=("Consolas", 10, "bold")).pack(side=tk.RIGHT, padx=(6, 0))
+    root.after(100, ent.focus_force)
     history = []
 
     def send(_e=None):
@@ -96,7 +100,7 @@ def gui_main(a, card, ledger, prev):
         txt.see(tk.END)
         txt.config(state=tk.DISABLED)
         prev = receipt(ledger, prev, "exchange", {"name": a.name, "in": line[:200], "out": reply[:200]})
-        ent.focus_set()  # keep Enter working; focus never leaves the entry
+        ent.focus_force()  # keep Enter working; focus never leaves the entry
 
     ent.bind("<Return>", send)
     root.mainloop()
