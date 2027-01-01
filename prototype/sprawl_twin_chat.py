@@ -61,12 +61,53 @@ def drift_report(ledger):
         score = round(100 * (h + 0.5 * q) / (avg / 100 + 1), 1)
         print(f"{name:8s} n={d['n']:3d} avg_chars={avg:6.0f} q/exch={q:.2f} hedge/exch={h:.2f} drift_score={score}")
 
+def gui_main(a, card, ledger, prev):
+    import tkinter as tk
+    root = tk.Tk()
+    root.title(f"twin:{a.name}")
+    root.geometry("480x520")
+    root.configure(bg="#0b0d12")
+    txt = tk.Text(root, bg="#14161c", fg="#d8dee9", wrap=tk.WORD, font=("Consolas", 10))
+    txt.pack(fill=tk.BOTH, expand=True, padx=6, pady=6)
+    txt.config(state=tk.DISABLED)
+    ent = tk.Entry(root, bg="#14161c", fg="#d8dee9", insertbackground="#ffd24a",
+                   font=("Consolas", 11))
+    ent.pack(fill=tk.X, padx=6, pady=(0, 6))
+    ent.focus_set()
+    history = []
+
+    def send(_e=None):
+        nonlocal prev
+        line = ent.get().strip()
+        if not line:
+            return
+        ent.delete(0, tk.END)
+        history.append({"role": "user", "content": line})
+        txt.config(state=tk.NORMAL)
+        txt.insert(tk.END, f"{a.name}> {line}\n", "dim")
+        txt.config(state=tk.DISABLED)
+        try:
+            reply = ask(a.core, a.name, card, history)
+        except Exception as e:
+            reply = f"[core error: {e}]"
+        history.append({"role": "assistant", "content": reply})
+        txt.config(state=tk.NORMAL)
+        txt.insert(tk.END, reply + "\n\n")
+        txt.see(tk.END)
+        txt.config(state=tk.DISABLED)
+        prev = receipt(ledger, prev, "exchange", {"name": a.name, "in": line[:200], "out": reply[:200]})
+        ent.focus_set()  # keep Enter working; focus never leaves the entry
+
+    ent.bind("<Return>", send)
+    root.mainloop()
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="ben", choices=sorted(CARDS))
     ap.add_argument("--core", default=os.environ.get("SPRAWL_CORE_URL", "http://127.0.0.1:11435/v1/chat/completions"))
     ap.add_argument("--card", default=None)
     ap.add_argument("--report", action="store_true", help="print drift report from the ledger and exit")
+    ap.add_argument("--gui", action="store_true", help="small text dialogue window instead of stdin")
     a = ap.parse_args()
     ledger = os.path.expanduser("~/.sprawl/twin-ledger.jsonl")
     if a.report:
@@ -81,7 +122,10 @@ def main():
             lines = [l for l in f if l.strip()]
         if lines:
             prev = json.loads(lines[-1])["sha"]
-    prev = receipt(ledger, prev, "session_open", {"name": a.name, "core": a.core})
+    prev = receipt(ledger, prev, "session_open", {"name": a.name, "core": a.core, "gui": a.gui})
+    if a.gui:
+        gui_main(a, card, ledger, prev)
+        return
     print(f"[twin:{a.name}] core={a.core} ledger={ledger} — Ctrl-D to quit")
     history = []
     while True:
